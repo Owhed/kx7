@@ -10,7 +10,7 @@ name: Build kx7.ipa
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'claude/**' ]
   workflow_dispatch:
 
 defaults:

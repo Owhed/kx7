@@ -1,0 +1,36 @@
+// CI only (copied to ~/.gradle/init.d by .github/workflows/build_apk.yml).
+// Maven Central often answers GitHub's runners with "429 Too Many Requests", which fails the
+// build before it starts. This sends Maven Central requests to Google's official mirror of it,
+// in every build of the run (the main build, buildSrc and media3's included builds).
+
+def centralMirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def useMirror = { RepositoryHandler repos ->
+    repos.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def url = repo.url.toString()
+            if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                repo.url = centralMirror
+            }
+        }
+    }
+}
+
+beforeSettings { settings ->
+    // Plugins: the Gradle Plugin Portal redirects its jars to Maven Central, so look in the
+    // mirror first.
+    settings.pluginManagement.repositories {
+        maven {
+            name = 'MavenCentralMirror'
+            url = centralMirror
+        }
+        gradlePluginPortal()
+        google()
+    }
+    useMirror(settings.pluginManagement.repositories)
+    useMirror(settings.dependencyResolutionManagement.repositories)
+    settings.gradle.allprojects { project ->
+        useMirror(project.buildscript.repositories)
+        useMirror(project.repositories)
+    }
+}

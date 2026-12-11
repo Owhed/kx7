@@ -11,7 +11,7 @@ name: Build kx7.apk
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, 'claude/**' ]
   workflow_dispatch:
 
 jobs:
@@ -39,6 +39,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+
+      - name: Route Maven Central through Google's mirror
+        run: |
+          # Maven Central often answers these runners with "429 Too Many Requests".
+          mkdir -p ~/.gradle/init.d
+          cp android/gradle/ci-mirror.init.gradle ~/.gradle/init.d/
 
       - name: Android SDK packages
         run: |
@@ -98,7 +109,9 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --console=plain
+          # One retry: a download that fails once (network hiccup) usually works the second time.
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --console=plain --continue \
+            || ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --console=plain --continue
 
       - name: Collect kx7.apk
         run: |
