@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- kx7 wordmark for the chat list title; same height as telegram_logo_2, drawn white and tinted by the title color -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="34.8dp"
+    android:height="20.408922dp"
+    android:viewportWidth="104"
+    android:viewportHeight="61">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M8,5L8,47M28,18L10,34M17,28L29,47M41,18L60,47M60,18L41,47M71,7L95,7L79,47" />
+</vector>

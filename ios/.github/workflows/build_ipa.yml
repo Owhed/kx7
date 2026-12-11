@@ -1,0 +1,125 @@
+# Builds kx7.ipa in the cloud on every push (and by hand from the Actions tab).
+#
+# The .ipa is signed with the repository's fake development identity (build-system/fake-codesigning),
+# the same way Telegram's own public CI builds it: no paid Apple Developer certificate is needed.
+# Such an .ipa does not install as is; re-sign it on your computer with Sideloadly or AltStore and
+# your free Apple ID (the signature then lasts 7 days).
+
+name: Build kx7.ipa
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Check out the code with submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /Users/runner/Library/Android /usr/local/share/dotnet /usr/local/lib/node_modules /Users/runner/.dotnet || true
+          xcrun simctl delete unavailable || true
+          df -h /
+
+      - name: Pick Xcode
+        run: |
+          WANTED=$(python3 -c 'import json;print(json.load(open("versions.json"))["xcode"])')
+          echo "versions.json wants Xcode $WANTED; installed:"
+          ls -d /Applications/Xcode*.app || true
+          if [ -d "/Applications/Xcode_$WANTED.app" ]; then
+            XCODE="/Applications/Xcode_$WANTED.app"
+            echo "XCODE_OVERRIDE=" >> "$GITHUB_ENV"
+          else
+            # The exact version is missing: take the newest one and skip the version check.
+            XCODE=$(ls -d /Applications/Xcode_*.app | sed -E 's/.*Xcode_([0-9.]+).*\.app/\1 &/' | sort -t. -k1,1n -k2,2n -k3,3n | tail -1 | cut -d' ' -f2)
+            echo "::warning::Xcode $WANTED is not on this runner, using $XCODE. If the build fails on Swift errors, the code needs that exact Xcode."
+            echo "XCODE_OVERRIDE=--overrideXcodeVersion" >> "$GITHUB_ENV"
+          fi
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install bazelisk
+        run: |
+          brew install bazelisk
+          BAZEL_VERSION=$(python3 -c 'import json;print(json.load(open("versions.json"))["bazel"].split(":")[0])')
+          echo "USE_BAZEL_VERSION=$BAZEL_VERSION" >> "$GITHUB_ENV"
+          echo "BAZELISK_PATH=$(command -v bazelisk)" >> "$GITHUB_ENV"
+
+      - name: Cache Bazel outputs
+        uses: actions/cache@v4
+        with:
+          path: ~/telegram-bazel-cache
+          key: bazel-${{ hashFiles('versions.json') }}-${{ github.sha }}
+          restore-keys: |
+            bazel-${{ hashFiles('versions.json') }}-
+
+      - name: Create canonical source directory
+        run: |
+          # Source paths end up in the binary; a fixed path keeps builds reproducible.
+          sudo mkdir -p /Users/Shared/telegram-ios
+          sudo chown "$(whoami)" /Users/Shared/telegram-ios
+          cp -R "$GITHUB_WORKSPACE/." /Users/Shared/telegram-ios/
+
+      - name: Insert the Telegram API keys from secrets
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          # The keys are not in the repository: they come from Settings > Secrets and variables > Actions.
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            echo "::error::Add the repository secrets TG_API_ID and TG_API_HASH (Settings > Secrets and variables > Actions > New repository secret)."
+            exit 1
+          fi
+          cd /Users/Shared/telegram-ios
+          python3 - <<'PY'
+          import json, os
+          path = "build-system/musicpro-configuration.json"
+          with open(path) as f:
+              config = json.load(f)
+          config["api_id"] = os.environ["TG_API_ID"].strip()
+          config["api_hash"] = os.environ["TG_API_HASH"].strip()
+          with open(path, "w") as f:
+              json.dump(config, f, indent=4)
+          PY
+
+      - name: Build the app
+        run: |
+          set -x
+          cd /Users/Shared/telegram-ios
+
+          BUILD_NUMBER_OFFSET="$(cat build_number_offset)"
+          BUILD_NUMBER="$(( $(git rev-list --count HEAD) + BUILD_NUMBER_OFFSET ))"
+
+          python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          python3 -u build-system/Make/Make.py \
+            --bazel="$BAZELISK_PATH" \
+            --overrideBazelVersion \
+            $XCODE_OVERRIDE \
+            --cacheDir="$HOME/telegram-bazel-cache" \
+            build \
+            --configurationPath=build-system/musicpro-configuration.json \
+            --codesigningInformationPath=build-system/fake-codesigning \
+            --configuration=release_arm64 \
+            --buildNumber="$BUILD_NUMBER"
+
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp bazel-bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/kx7.ipa"
+          ls -la "$GITHUB_WORKSPACE/out"
+
+      - name: Upload kx7.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: kx7.ipa
+          path: out/kx7.ipa
+          if-no-files-found: error
+          retention-days: 30

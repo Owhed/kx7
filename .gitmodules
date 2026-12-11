@@ -1,0 +1,128 @@
+[submodule "android/TMessagesProj/jni/tlottie"]
+	path = android/TMessagesProj/jni/tlottie
+	url = https://github.com/dkaraush/tlottie.git
+[submodule "android/TMessagesProj/jni/third_party/libvpx"]
+	path = android/TMessagesProj/jni/third_party/libvpx
+	url = https://github.com/webmproject/libvpx.git
+[submodule "android/TMessagesProj/jni/third_party/dav1d"]
+	path = android/TMessagesProj/jni/third_party/dav1d
+	url = https://github.com/videolan/dav1d.git
+[submodule "android/TMessagesProj/jni/third_party/ffmpeg"]
+	path = android/TMessagesProj/jni/third_party/ffmpeg
+	url = https://github.com/FFmpeg/FFmpeg.git
+[submodule "android/TMessagesProj/lib/jlatexmath"]
+	path = android/TMessagesProj_Modules/jlatexmath
+	url = https://github.com/dkaraush/jlatexmath-android.git
+[submodule "android/TMessagesProj/jni/third_party/xiph/ogg"]
+	path = android/TMessagesProj/jni/third_party/xiph/ogg
+	url = https://github.com/xiph/ogg.git
+[submodule "android/TMessagesProj/jni/third_party/xiph/opusfile"]
+	path = android/TMessagesProj/jni/third_party/xiph/opusfile
+	url = https://github.com/xiph/opusfile.git
+[submodule "android/TMessagesProj/jni/third_party/xiph/opus"]
+	path = android/TMessagesProj/jni/third_party/xiph/opus
+	url = https://github.com/xiph/opus.git
+[submodule "android/TMessagesProj/jni/third_party/libyuv"]
+	path = android/TMessagesProj/jni/third_party/libyuv
+	url = https://chromium.googlesource.com/libyuv/libyuv
+[submodule "android/TMessagesProj/jni/third_party/openh264"]
+	path = android/TMessagesProj/jni/third_party/openh264
+	url = https://github.com/cisco/openh264.git
+[submodule "android/TMessagesProj/jni/third_party/boringssl"]
+	path = android/TMessagesProj/jni/third_party/boringssl
+	url = https://github.com/google/boringssl.git
+[submodule "android/TMessagesProj/jni/td"]
+	path = android/TMessagesProj/jni/td
+	url = https://github.com/tdlib/td.git
+[submodule "android/TMessagesProj_Modules/media"]
+	path = android/TMessagesProj_Modules/media
+	url = https://github.com/Arseny271/media.git
+[submodule "android/TMessagesProj/jni/third_party/absl"]
+	path = android/TMessagesProj/jni/third_party/absl
+	url = https://github.com/abseil/abseil-cpp.git
+[submodule "android/TMessagesProj/jni/tgcalls"]
+	path = android/TMessagesProj/jni/tgcalls
+	url = https://github.com/TelegramMessenger/tgcalls.git
+[submodule "android/TMessagesProj/jni/wallet-engine"]
+	path = android/TMessagesProj/jni/wallet-engine
+	url = https://github.com/dkaraush/wallet-engine.git
+[submodule "android/TMessagesProj/jni/third_party/boost-regex"]
+	path = android/TMessagesProj/jni/third_party/boost-regex
+	url = https://github.com/boostorg/regex.git
+[submodule "android/TMessagesProj/jni/third_party/libprisma"]
+	path = android/TMessagesProj/jni/third_party/libprisma
+	url = https://github.com/TelegramMessenger/libprisma.git
+[submodule "android/TMessagesProj/jni/tinylid"]
+	path = android/TMessagesProj/jni/tinylid
+	url = https://github.com/dkaraush/tinylid.git
+[submodule "android/TMessagesProj/jni/twidget/widget-sandbox"]
+	path = android/TMessagesProj/jni/twidget/widget-sandbox
+	url = https://github.com/TelegramMessenger/widget-sandbox.git
+[submodule "android/TMessagesProj/jni/twidget/twidget"]
+	path = android/TMessagesProj/jni/twidget/twidget
+	url = https://github.com/TelegramMessenger/twidget.git
+[submodule "android/TMessagesProj/jni/tinyasr"]
+	path = android/TMessagesProj/jni/tinyasr
+	url = https://github.com/dkaraush/tinyasr.git
+[submodule "android/TMessagesProj/jni/twidget/nova"]
+	path = android/TMessagesProj/jni/twidget/nova-safe
+	url = https://github.com/TelegramMessenger/nova-safe.git
+	branch = tdesktop-perf
+[submodule "android/TMessagesProj/jni/voip/webrtc"]
+	path = android/TMessagesProj/jni/voip/webrtc
+	url = https://github.com/ali-fareed/webrtc.git
+	branch = telegram-m159
+[submodule "android/TMessagesProj/jni/third_party/libsrtp"]
+	path = android/TMessagesProj/jni/third_party/libsrtp
+	url = https://chromium.googlesource.com/chromium/deps/libsrtp
+[submodule "android/TMessagesProj/jni/third_party/sframe"]
+	path = android/TMessagesProj/jni/third_party/sframe
+	url = https://github.com/cisco/sframe
+[submodule "android/TMessagesProj/jni/third_party/sqlite"]
+	path = android/TMessagesProj/jni/third_party/sqlite
+	url = https://github.com/sqlite/sqlite.git
+[submodule "android/TMessagesProj/jni/mtproto-engine"]
+	path = android/TMessagesProj/jni/mtproto-engine
+	url = https://github.com/TelegramMessenger/mtproto-engine.git
+[submodule "ios/build-system/bazel-rules/rules_apple"]
+	path = ios/build-system/bazel-rules/rules_apple
+	url = https://github.com/ali-fareed/rules_apple.git
+[submodule "ios/build-system/bazel-rules/rules_swift"]
+	path = ios/build-system/bazel-rules/rules_swift
+	url = https://github.com/bazelbuild/rules_swift.git
+[submodule "ios/build-system/bazel-rules/apple_support"]
+	path = ios/build-system/bazel-rules/apple_support
+	url = https://github.com/bazelbuild/apple_support.git
+[submodule "ios/submodules/TgVoipWebrtc/tgcalls"]
+	path = ios/submodules/TgVoipWebrtc/tgcalls
+	url = https://github.com/TelegramMessenger/tgcalls.git
+[submodule "ios/third-party/libvpx/libvpx"]
+	path = ios/third-party/libvpx/libvpx
+	url = https://github.com/webmproject/libvpx.git
+[submodule "ios/third-party/webrtc/webrtc"]
+	path = ios/third-party/webrtc/webrtc
+	url = https://github.com/ali-fareed/webrtc.git
+[submodule "ios/build-system/bazel-rules/rules_xcodeproj"]
+	path = ios/build-system/bazel-rules/rules_xcodeproj
+	url = https://github.com/MobileNativeFoundation/rules_xcodeproj.git
+[submodule "ios/third-party/dav1d/dav1d"]
+	path = ios/third-party/dav1d/dav1d
+	url = https://github.com/ali-fareed/dav1d.git
+[submodule "ios/third-party/td/td"]
+	path = ios/third-party/td/td
+	url = https://github.com/tdlib/td
+[submodule "ios/third-party/wallet-engine"]
+	path = ios/third-party/wallet-engine/wallet-engine
+	url = https://github.com/i582/wallet-engine.git
+[submodule "ios/submodules/tlottie/tlottie"]
+	path = ios/submodules/tlottie/tlottie
+	url = https://github.com/dkaraush/tlottie.git
+[submodule "ios/third-party/mtproto-engine"]
+	path = ios/third-party/mtproto-engine
+	url = https://github.com/TelegramMessenger/mtproto-engine.git
+[submodule "ios/third-party/tinyasr/tinyasr"]
+	path = ios/third-party/tinyasr/tinyasr
+	url = https://github.com/dkaraush/tinyasr.git
+[submodule "ios/third-party/tinylid/tinylid"]
+	path = ios/third-party/tinylid/tinylid
+	url = https://github.com/dkaraush/tinylid.git

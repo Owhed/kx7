@@ -1,0 +1,115 @@
+# Builds kx7.apk (Android) in the cloud on every push to main, and by hand from the Actions tab.
+#
+# Secrets (Settings > Secrets and variables > Actions):
+#   TG_API_ID, TG_API_HASH          required: your Telegram API keys (my.telegram.org)
+#   ANDROID_KEYSTORE_BASE64         optional, with the three below: your signing key, so the APK installs
+#   ANDROID_KEYSTORE_PASSWORD       over the kx7 already on your phone. Without them the APK is signed with
+#   ANDROID_KEY_ALIAS               Telegram's public test key and has to be installed fresh.
+#   ANDROID_KEY_PASSWORD
+
+name: Build kx7.apk
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Check out Android's submodules
+        run: |
+          paths=$(git config -f .gitmodules --get-regexp '^submodule\..*\.path$' | awk '{print $2}' | grep '^android/')
+          git submodule update --init --recursive --depth 1 -- $paths
+
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/node_modules /opt/ghc /usr/local/.ghcup /usr/share/swift || true
+          df -h /
+
+      - name: Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK packages
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
+
+      - name: Insert the Telegram API keys from secrets
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+        run: |
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            echo "::error::Add the repository secrets TG_API_ID and TG_API_HASH (Settings > Secrets and variables > Actions > New repository secret)."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, re
+          path = "android/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"
+          with open(path, encoding="utf-8") as f:
+              text = f.read()
+          api_id = os.environ["TG_API_ID"].strip()
+          api_hash = os.environ["TG_API_HASH"].strip()
+          if not api_id.isdigit() or not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
+              raise SystemExit("TG_API_ID must be a number and TG_API_HASH 32 hex characters")
+          text, n1 = re.subn(r"public static int APP_ID = \d+;", "public static int APP_ID = %s;" % api_id, text)
+          text, n2 = re.subn(r'public static String APP_HASH = "[^"]*";', 'public static String APP_HASH = "%s";' % api_hash, text)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("BuildVars.java: APP_ID / APP_HASH lines not found")
+          with open(path, "w", encoding="utf-8") as f:
+              f.write(text)
+          PY
+
+      - name: Signing key from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the APK is signed with Telegram's public test key and will not install over your current kx7."
+            exit 0
+          fi
+          # android/TMessagesProj_App/build.gradle reads ../../keys/keystore.properties, the repository root's keys/
+          mkdir -p keys
+          echo "$KEYSTORE_BASE64" | base64 -d > keys/kx7-release.jks
+          {
+            echo "storeFile=$GITHUB_WORKSPACE/keys/kx7-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keys/keystore.properties
+
+      - name: Build
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :TMessagesProj_App:assembleAfatRelease --no-daemon --console=plain
+
+      - name: Collect kx7.apk
+        run: |
+          mkdir -p out
+          cp android/TMessagesProj_App/build/outputs/apk/afat/release/app.apk out/kx7.apk
+          rm -rf keys
+          ls -la out
+
+      - name: Upload kx7.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: kx7.apk
+          path: out/kx7.apk
+          retention-days: 30
