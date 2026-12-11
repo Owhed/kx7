@@ -26,8 +26,8 @@ kx7 — неофициальный клиент Telegram для Android и iPhon
 
 | Секрет | Нужен для | Что вписать |
 |---|---|---|
-| `TG_API_ID` | Android и iPhone | API ID с my.telegram.org |
-| `TG_API_HASH` | Android и iPhone | API hash оттуда же |
+| `TG_API_ID` (или `API_ID`) | Android и iPhone | API ID с my.telegram.org |
+| `TG_API_HASH` (или `API_HASH`) | Android и iPhone | API hash оттуда же |
 | `ANDROID_KEYSTORE_BASE64` | Android, по желанию | ключ подписи в base64 — чтобы APK ставился поверх уже установленного kx7 |
 | `ANDROID_KEYSTORE_PASSWORD` | Android, по желанию | пароль хранилища ключа |
 | `ANDROID_KEY_ALIAS` | Android, по желанию | имя ключа |

@@ -49,11 +49,11 @@ jobs:
 
       - name: Insert the Telegram API keys from secrets
         env:
-          TG_API_ID: ${{ secrets.TG_API_ID }}
-          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          TG_API_ID: ${{ secrets.TG_API_ID || secrets.API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH || secrets.API_HASH }}
         run: |
           if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
-            echo "::error::Add the repository secrets TG_API_ID and TG_API_HASH (Settings > Secrets and variables > Actions > New repository secret)."
+            echo "::error::Add the repository secrets TG_API_ID and TG_API_HASH (or API_ID and API_HASH) (Settings > Secrets and variables > Actions > New repository secret)."
             exit 1
           fi
           python3 - <<'PY'
