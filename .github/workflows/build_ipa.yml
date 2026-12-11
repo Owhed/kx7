@@ -19,8 +19,9 @@ defaults:
 
 jobs:
   build:
-    # versions.json pins Xcode 27.1 (iOS 27 SDK): only the macOS 27 image has it; macos-latest (26) stops at Xcode 26.x.
-    runs-on: macos-27
+    # versions.json pins Xcode 27.1 (iOS 27 SDK): only the macOS 27 image (label xcode-27) has it;
+    # macos-latest is macOS 26 and stops at Xcode 26.x.
+    runs-on: xcode-27
     timeout-minutes: 360
 
     steps:
