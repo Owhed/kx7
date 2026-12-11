@@ -126,6 +126,7 @@ jobs:
             $XCODE_OVERRIDE \
             --cacheDir="$HOME/telegram-bazel-cache" \
             build \
+            --continueOnError \
             --configurationPath=build-system/musicpro-configuration.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=release_arm64 \
