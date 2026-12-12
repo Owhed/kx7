@@ -11,6 +11,11 @@ on:
   workflow_run:
     workflows: [ "Build kx7.ipa" ]
     types: [ completed ]
+  # a new APK in releases/ is published with the last iPhone build
+  push:
+    branches: [ main ]
+    paths:
+      - 'releases/**'
   workflow_dispatch:
 
 permissions:
@@ -21,7 +26,7 @@ jobs:
   publish:
     # only builds of this repository's main branch (never a fork's code with this job's write access)
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'workflow_dispatch' || github.event_name == 'push' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository)
@@ -30,7 +35,8 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
-      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      # the release files are always taken from the newest main
+      TARGET_SHA: main
 
     steps:
       - name: Check out the release files
@@ -53,8 +59,9 @@ jobs:
             RUN_ID=$(gh run list --workflow build_ipa.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
           fi
           if [ -z "$RUN_ID" ]; then
-            echo "::error::No successful \"Build kx7.ipa\" run yet."
-            exit 1
+            echo "No successful \"Build kx7.ipa\" run yet: the release is published when the iPhone build succeeds."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
           echo "run=$RUN_ID" >> "$GITHUB_OUTPUT"
           VERSION=$(tr -d ' \r\n' < releases/VERSION)

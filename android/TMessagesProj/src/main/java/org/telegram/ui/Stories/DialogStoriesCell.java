@@ -1386,6 +1386,13 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         return true;
     }
 
+    /** kx7: back to the friends row (the list was scrolled). */
+    public void kxShowFriends() {
+        if (kxStoriesMode) {
+            kxSetStoriesMode(false, true);
+        }
+    }
+
     private void kxSetStoriesMode(boolean stories, boolean animated) {
         if (kxStoriesMode == stories && (kxStoriesAnimator == null || !animated)) {
             if (!animated) {

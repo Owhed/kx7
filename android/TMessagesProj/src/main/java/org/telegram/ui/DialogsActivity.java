@@ -4551,6 +4551,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                             }
                         }
                     }
+                    if (kxServerRail != null && dy > dp(4) && dialogStoriesCell != null && recyclerView == viewPages[0].listView) {
+                        dialogStoriesCell.kxShowFriends(); // kx7: scrolling the chats brings the friends row back
+                    }
                     if (!hasStories && recyclerView == viewPages[0].listView && !searching && actionBar != null && !actionBar.isActionModeShowed() && !disableActionBarScrolling && !rightSlidingDialogContainer.hasFragment()) {
                         if (dy > 0 && hasHiddenArchive() && viewPages[0].dialogsType == DIALOGS_TYPE_DEFAULT) {
                             View child = recyclerView.getChildAt(0);
@@ -12867,7 +12870,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     int newValue = (int) AndroidUtilities.lerp(fromScrollY, toScrollY, (float) animation.getAnimatedValue());
                     int dy = newValue - currentValue;
                     currentValue = newValue;
-                    viewPages[0].listView.scrollBy(0, dy);
+                    if (kxServerRail == null) { // kx7: the pinned header does not move the list
+                        viewPages[0].listView.scrollBy(0, dy);
+                    }
                     if (fragmentView != null) {
                         fragmentView.invalidate();
                     }
@@ -12885,7 +12890,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         setScrollY(0);
                         scrollAdditionalOffset = dp(DialogStoriesCell.HEIGHT_IN_DP);
                     } else {
-                        scrollAdditionalOffset = -dp(DialogStoriesCell.HEIGHT_IN_DP);
+                        scrollAdditionalOffset = kxServerRail != null ? 0 : -dp(DialogStoriesCell.HEIGHT_IN_DP);
                         setScrollY(-getMaxScrollYOffsetWithoutSearch());
                     }
                     for (int i = 0; i < viewPages.length; i++) {
@@ -12908,7 +12913,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (!newVisibility) {
                 setScrollY(0);
             } else {
-                scrollAdditionalOffset = -dp(DialogStoriesCell.HEIGHT_IN_DP);
+                scrollAdditionalOffset = kxServerRail != null ? 0 : -dp(DialogStoriesCell.HEIGHT_IN_DP);
                 setScrollY(-getMaxScrollYOffset());
             }
             for (int i = 0; i < viewPages.length; i++) {
