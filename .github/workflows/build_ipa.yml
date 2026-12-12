@@ -17,6 +17,11 @@ defaults:
   run:
     working-directory: ios
 
+# a newer push replaces a build still running
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: macos-latest
@@ -112,6 +117,7 @@ jobs:
           BUILD_NUMBER="$(( $(git rev-list --count HEAD) + BUILD_NUMBER_OFFSET ))"
 
           python3 build-system/Make/ImportCertificates.py --path build-system/fake-codesigning/certs
+          set -o pipefail
           python3 -u build-system/Make/Make.py \
             --bazel="$BAZELISK_PATH" \
             --overrideBazelVersion \
@@ -121,11 +127,28 @@ jobs:
             --configurationPath=build-system/musicpro-configuration.json \
             --codesigningInformationPath=build-system/fake-codesigning \
             --configuration=release_arm64 \
-            --buildNumber="$BUILD_NUMBER"
+            --buildNumber="$BUILD_NUMBER" 2>&1 | tee "$GITHUB_WORKSPACE/build.log"
 
           mkdir -p "$GITHUB_WORKSPACE/out"
           cp bazel-bin/Telegram/Telegram.ipa "$GITHUB_WORKSPACE/out/kx7.ipa"
           ls -la "$GITHUB_WORKSPACE/out"
+
+      - name: Show the compile errors
+        if: failure()
+        working-directory: .
+        run: |
+          # The job log needs the repository's admin rights to download; annotations are public, so the first
+          # errors go there too.
+          if [ -f build.log ]; then
+            # at most 10 annotations per step are kept: 8 error lines in each
+            grep -E "error:|Error:|ERROR:" build.log | sort -u | head -64 | cut -c1-600 \
+              | sed -e 's/%/%25/g' -e 's/\r//g' \
+              | awk 'BEGIN{n=0} {buf = (n%8==0) ? $0 : buf "%0A" $0; n++; if (n%8==0) {print "::error title=build errors::" buf; buf=""}} END{if (n%8!=0) print "::error title=build errors::" buf}'
+            if ! grep -qE "error:|Error:|ERROR:" build.log; then
+              echo "::error title=build log end::$(tail -12 build.log | cut -c1-400 | sed -e 's/%/%25/g' -e 's/\r//g' | awk '{printf "%s%%0A", $0}')"
+            fi
+            tail -60 build.log
+          fi
 
       - name: Upload kx7.ipa
         uses: actions/upload-artifact@v4
