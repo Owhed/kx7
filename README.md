@@ -17,6 +17,12 @@ kx7 — неофициальный клиент Telegram для Android и iPhon
 - градиентный ник, который видят другие пользователи kx7;
 - kx7 Settings и Кастомизация; на Android — уведомления без Google push.
 
+## Скачать
+
+Готовые файлы — на странице [Releases](../../releases/latest): `kx7.apk` (Android) и `kx7.ipa` (iPhone).
+Релиз публикуется сам после облачной сборки iPhone (`.github/workflows/release.yml`); APK для него лежит в
+`releases/kx7.apk`, номер версии — в `releases/VERSION`.
+
 ## Сборка в облаке (GitHub Actions)
 
 В облаке собирается только iPhone: при каждой загрузке в ветку `main`, и вручную на вкладке **Actions** →

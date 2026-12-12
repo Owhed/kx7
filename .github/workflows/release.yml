@@ -1,0 +1,92 @@
+# Publishes kx7 for everyone to download: a GitHub Release with kx7.apk (Android) and kx7.ipa (iPhone).
+#
+# Runs by itself when "Build kx7.ipa" finishes successfully, and by hand from the Actions tab.
+# The .ipa comes from that build; the .apk is built on the computer and kept in releases/kx7.apk.
+# The release's name and tag come from releases/VERSION (for example 1.0 -> tag v1.0); publishing the same
+# version again replaces its files.
+
+name: Publish kx7 release
+
+on:
+  workflow_run:
+    workflows: [ "Build kx7.ipa" ]
+    types: [ completed ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    # only builds of this repository's main branch (never a fork's code with this job's write access)
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
+      TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+
+    steps:
+      - name: Check out the release files
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          sparse-checkout: releases
+
+      - name: Find the iPhone build
+        id: build
+        run: |
+          if [ ! -f releases/kx7.apk ] || [ ! -f releases/VERSION ]; then
+            echo "No releases/kx7.apk or releases/VERSION in this commit: nothing to publish."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -n "$BUILD_RUN_ID" ]; then
+            RUN_ID="$BUILD_RUN_ID"
+          else
+            RUN_ID=$(gh run list --workflow build_ipa.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          if [ -z "$RUN_ID" ]; then
+            echo "::error::No successful \"Build kx7.ipa\" run yet."
+            exit 1
+          fi
+          echo "run=$RUN_ID" >> "$GITHUB_OUTPUT"
+          VERSION=$(tr -d ' \r\n' < releases/VERSION)
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
+            echo "::error::releases/VERSION must be a version number like 1.0"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Download kx7.ipa
+        if: steps.build.outputs.skip != 'true'
+        env:
+          RUN_ID: ${{ steps.build.outputs.run }}
+        run: |
+          mkdir -p out
+          gh run download "$RUN_ID" --name kx7.ipa --dir out
+          cp releases/kx7.apk out/kx7.apk
+          ls -la out
+
+      - name: Publish the release
+        if: steps.build.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          TAG="v$VERSION"
+          NOTES_FILE=releases/NOTES.md
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out/kx7.apk out/kx7.ipa --clobber
+          else
+            gh release create "$TAG" out/kx7.apk out/kx7.ipa \
+              --target "$TARGET_SHA" \
+              --title "kx7 $VERSION" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi
