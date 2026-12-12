@@ -29,7 +29,8 @@ import org.telegram.tgnet.tl.TL_account;
  * in the chat header and the profile.
  *
  * Byte 0: name gradient (KxStyle preset index, 0 = none). Byte 1: profile color + 1 (Telegram's color id, 0 = none).
- * Byte 2: avatar frame, byte 3: profile background ({@link KxDecor}, 0 = none). Older kx7 wrote only bytes 0 and 1
+ * Byte 2: avatar frame, byte 3: profile background, byte 4: profile effect, byte 5: nameplate ({@link KxDecor},
+ * 0 = none). Older kx7 wrote only bytes 0 and 1
  * (8 characters); readers take bytes 2 and 3 only when they are there.
  */
 public final class KxPublicStyle {
@@ -37,7 +38,7 @@ public final class KxPublicStyle {
     private static final char[] DIGITS = {'​', '‌', '‍', '⁠'};
     private static final String PREFIX = "‍‌‍‌";
     private static final int PAYLOAD_CHARS = 8;
-    private static final int PAYLOAD_CHARS_MAX = 16;
+    private static final int PAYLOAD_CHARS_MAX = 24;
 
     private static final String PREFS = "musicpro";
     private static final String KEY_SHARE = "kx_public_share";
@@ -45,6 +46,8 @@ public final class KxPublicStyle {
     private static final String KEY_COLOR = "kx_public_color";
     private static final String KEY_FRAME = "kx_public_frame";
     private static final String KEY_BANNER = "kx_public_banner";
+    private static final String KEY_EFFECT = "kx_public_effect";
+    private static final String KEY_NAMEPLATE = "kx_public_nameplate";
 
     private static boolean checkedThisSession;
 
@@ -66,9 +69,11 @@ public final class KxPublicStyle {
 
     // ---- encoding ----
 
-    static String encode(int gradient, int color, int frame, int banner) {
+    static String encode(int gradient, int color, int frame, int banner, int effect, int nameplate) {
         final StringBuilder sb = new StringBuilder(PREFIX);
-        final int[] bytes = frame > 0 || banner > 0
+        final int[] bytes = effect > 0 || nameplate > 0
+                ? new int[]{gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF, effect & 0xFF, nameplate & 0xFF}
+                : frame > 0 || banner > 0
                 ? new int[]{gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF}
                 : new int[]{gradient & 0xFF, (color + 1) & 0xFF};
         for (int b : bytes) {
@@ -182,7 +187,10 @@ public final class KxPublicStyle {
         final int color = ownColor();
         final int frame = ownFrame();
         final int banner = ownBanner();
-        return isSharing() || color >= 0 || frame > 0 || banner > 0 ? visible + encode(isSharing() ? ownGradient() : 0, color, frame, banner) : visible;
+        final int effect = ownEffect();
+        final int nameplate = ownNameplate();
+        return isSharing() || color >= 0 || frame > 0 || banner > 0 || effect > 0 || nameplate > 0
+                ? visible + encode(isSharing() ? ownGradient() : 0, color, frame, banner, effect, nameplate) : visible;
     }
 
     // ---- display ----
@@ -250,6 +258,33 @@ public final class KxPublicStyle {
     public static int ownBanner() {
         final int b = prefs().getInt(KEY_BANNER, 0);
         return KxDecor.validBanner(b) ? b : 0;
+    }
+
+    /** Your profile effect ({@link KxDecor#EFFECT_NAMES}), 0 for none. */
+    public static int ownEffect() {
+        final int e = prefs().getInt(KEY_EFFECT, 0);
+        return KxDecor.validEffect(e) ? e : 0;
+    }
+
+    /** Your nameplate ({@link KxDecor#NAMEPLATES}), 0 for none. */
+    public static int ownNameplate() {
+        final int n = prefs().getInt(KEY_NAMEPLATE, 0);
+        return KxDecor.validNameplate(n) ? n : 0;
+    }
+
+    /** Sets your effect and nameplate (pass -1 to keep one) and writes them into the bio for other kx7 users. */
+    public static void setEffects(int account, int effect, int nameplate, Utilities.Callback<String> onDone) {
+        final SharedPreferences.Editor editor = prefs().edit();
+        if (effect >= 0) {
+            editor.putInt(KEY_EFFECT, effect);
+        }
+        if (nameplate >= 0) {
+            editor.putInt(KEY_NAMEPLATE, nameplate);
+        }
+        editor.apply();
+        KxStyle.version++;
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+        writeBio(account, onDone);
     }
 
     /** Sets your frame and background (pass -1 to keep one) and writes them into the bio for other kx7 users. */
@@ -342,7 +377,7 @@ public final class KxPublicStyle {
 
     /** Once per app start: puts the hidden style back if the bio was edited elsewhere (another app or device). */
     public static void ensureOnStart(int account) {
-        if (checkedThisSession || !isSharing() && ownColor() < 0 && ownFrame() == 0 && ownBanner() == 0 || !UserConfig.getInstance(account).isClientActivated()) {
+        if (checkedThisSession || !isSharing() && ownColor() < 0 && ownFrame() == 0 && ownBanner() == 0 && ownEffect() == 0 && ownNameplate() == 0 || !UserConfig.getInstance(account).isClientActivated()) {
             return;
         }
         checkedThisSession = true;

@@ -362,9 +362,9 @@ public enum KxAccountBridge {
             for (peerId, about) in abouts {
                 if case let .known(value) = about {
                     let userId = peerId.id._internalGetInt64Value()
-                    let before = KxPublicStyle.frameOf(userId: userId)
+                    let before = (KxPublicStyle.frameOf(userId: userId), KxPublicStyle.nameplateOf(userId: userId))
                     KxPublicStyle.remember(userId: userId, about: value)
-                    if KxPublicStyle.frameOf(userId: userId) != before {
+                    if KxPublicStyle.frameOf(userId: userId) != before.0 || KxPublicStyle.nameplateOf(userId: userId) != before.1 {
                         changed = true
                     }
                 } else if !KxAccountBridge.fetchedAbout.contains(peerId) {
@@ -388,9 +388,9 @@ public enum KxAccountBridge {
                 isOnline = Double(until) > now
             }
             if isOnline {
-                online.append(KxFriend(peer: peer, isOnline: true, frame: KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value())))
+                online.append(KxFriend(peer: peer, isOnline: true, frame: KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value()), nameplate: KxPublicStyle.nameplateOf(userId: peer.id.id._internalGetInt64Value())))
             } else {
-                others.append(KxFriend(peer: peer, isOnline: false, frame: KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value())))
+                others.append(KxFriend(peer: peer, isOnline: false, frame: KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value()), nameplate: KxPublicStyle.nameplateOf(userId: peer.id.id._internalGetInt64Value())))
             }
         }
         self.friends.set(online + others)
@@ -422,7 +422,7 @@ public enum KxAccountBridge {
     // MARK: the name style other kx7 users see
 
     private static func ensurePublicStyle() {
-        if self.styleCheckedThisLaunch || !KxPublicStyle.isSharing && KxPublicStyle.ownColor < 0 && KxPublicStyle.ownFrame == 0 && KxPublicStyle.ownBanner == 0 {
+        if self.styleCheckedThisLaunch || !KxPublicStyle.isSharing && KxPublicStyle.ownColor < 0 && KxPublicStyle.ownFrame == 0 && KxPublicStyle.ownBanner == 0 && KxPublicStyle.ownEffect == 0 && KxPublicStyle.ownNameplate == 0 {
             return
         }
         self.styleCheckedThisLaunch = true
@@ -478,4 +478,6 @@ public struct KxFriend: Equatable {
     public let isOnline: Bool
     /// Their kx7 avatar frame (`KxDecor`), 0 for none.
     public let frame: Int
+    /// Their kx7 nameplate (`KxDecor.nameplates`), 0 for none.
+    public let nameplate: Int
 }

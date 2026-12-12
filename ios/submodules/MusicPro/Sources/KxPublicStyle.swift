@@ -4,13 +4,13 @@ import UIKit
 /// Looks that other kx7 users see (like Nitro's display name styles). There is no kx7 server, so the style travels
 /// in the profile bio as a short run of invisible characters: a 4-character prefix, then 8 characters carrying 2 bytes
 /// (4 values per character). Byte 0 is the name gradient, byte 1 the profile color + 1, byte 2 the avatar frame and
-/// byte 3 the profile background (`KxDecor`); older kx7 wrote only bytes 0 and 1. The same format as kx7 for Android.
+/// byte 3 the profile background, byte 4 the profile effect, byte 5 the nameplate (`KxDecor`); older kx7 wrote fewer. The same format as kx7 for Android.
 public enum KxPublicStyle {
     // Work on Unicode scalars, not Characters: Swift merges zero-width joiners into the neighbouring grapheme.
     private static let digits: [UInt32] = [0x200B, 0x200C, 0x200D, 0x2060]
     private static let prefix: [UInt32] = [0x200D, 0x200C, 0x200D, 0x200C]
     private static let payloadCount = 8
-    private static let payloadCountMax = 16
+    private static let payloadCountMax = 24
 
     public static let gradientNames: [(String, String)] = [
         ("Plain", "Обычный"),
@@ -64,14 +64,21 @@ public enum KxPublicStyle {
 
     // MARK: encoding
 
-    public static func encode(gradient: Int, color: Int = -1, frame: Int = 0, banner: Int = 0) -> String {
+    public static func encode(gradient: Int, color: Int = -1, frame: Int = 0, banner: Int = 0, effect: Int = 0, nameplate: Int = 0) -> String {
         var scalars = String.UnicodeScalarView()
         for value in prefix {
             if let scalar = Unicode.Scalar(value) {
                 scalars.append(scalar)
             }
         }
-        let bytes = frame > 0 || banner > 0 ? [gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF] : [gradient & 0xFF, (color + 1) & 0xFF]
+        let bytes: [Int]
+        if effect > 0 || nameplate > 0 {
+            bytes = [gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF, effect & 0xFF, nameplate & 0xFF]
+        } else if frame > 0 || banner > 0 {
+            bytes = [gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF]
+        } else {
+            bytes = [gradient & 0xFF, (color + 1) & 0xFF]
+        }
         for byte in bytes {
             var shift = 6
             while shift >= 0 {
@@ -141,7 +148,44 @@ public enum KxPublicStyle {
         set { UserDefaults.standard.set(newValue, forKey: "kx7.publicBanner") }
     }
 
+    /// Your profile effect (`KxDecor.effectNames`), 0 for none.
+    public static var ownEffect: Int {
+        get {
+            let value = UserDefaults.standard.integer(forKey: "kx7.publicEffect")
+            return KxDecor.isValidEffect(value) ? value : 0
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.publicEffect") }
+    }
+
+    /// Your nameplate (`KxDecor.nameplates`), 0 for none.
+    public static var ownNameplate: Int {
+        get {
+            let value = UserDefaults.standard.integer(forKey: "kx7.publicNameplate")
+            return KxDecor.isValidNameplate(value) ? value : 0
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.publicNameplate") }
+    }
+
     private static var knownDecor: [Int64: (Int, Int)] = [:]
+    private static var knownEffects: [Int64: (Int, Int)] = [:]
+
+    /// The profile effect kx7 shows for a user (0 = none).
+    public static func effectOf(userId: Int64) -> Int {
+        colorLock.lock()
+        let own = ownIds.contains(userId)
+        let known = knownEffects[userId]
+        colorLock.unlock()
+        return own ? ownEffect : (known?.0 ?? 0)
+    }
+
+    /// The nameplate kx7 shows for a user (0 = none).
+    public static func nameplateOf(userId: Int64) -> Int {
+        colorLock.lock()
+        let own = ownIds.contains(userId)
+        let known = knownEffects[userId]
+        colorLock.unlock()
+        return own ? ownNameplate : (known?.1 ?? 0)
+    }
 
     /// The avatar frame kx7 shows for a user (0 = none): yours for your accounts, else from their bio if read.
     public static func frameOf(userId: Int64) -> Int {
@@ -205,7 +249,10 @@ public enum KxPublicStyle {
         let color = decodeColor(about: about)
         let frame = decodeByte(about: about, index: 2)
         let banner = decodeByte(about: about, index: 3)
+        let effect = decodeByte(about: about, index: 4)
+        let nameplate = decodeByte(about: about, index: 5)
         colorLock.lock()
+        knownEffects[userId] = (KxDecor.isValidEffect(effect) ? effect : 0, KxDecor.isValidNameplate(nameplate) ? nameplate : 0)
         knownColors[userId] = color
         knownDecor[userId] = (KxDecor.isValidFrame(frame) ? frame : 0, KxDecor.isValidBanner(banner) ? banner : 0)
         colorLock.unlock()
@@ -284,7 +331,12 @@ public enum KxPublicStyle {
         let color = ownColor
         let frame = ownFrame
         let banner = ownBanner
-        return isSharing || color >= 0 || frame > 0 || banner > 0 ? visible + encode(gradient: isSharing ? ownGradient : 0, color: color, frame: frame, banner: banner) : visible
+        let effect = ownEffect
+        let nameplate = ownNameplate
+        if isSharing || color >= 0 || frame > 0 || banner > 0 || effect > 0 || nameplate > 0 {
+            return visible + encode(gradient: isSharing ? ownGradient : 0, color: color, frame: frame, banner: banner, effect: effect, nameplate: nameplate)
+        }
+        return visible
     }
 
     // MARK: display

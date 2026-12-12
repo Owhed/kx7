@@ -323,6 +323,8 @@ struct MusicProSettingsView: View {
     @State private var colorResult: String?
     @State private var decorFrame = KxPublicStyle.ownFrame
     @State private var decorBanner = KxPublicStyle.ownBanner
+    @State private var decorEffect = KxPublicStyle.ownEffect
+    @State private var decorNameplate = KxPublicStyle.ownNameplate
 
     private func saveStyle() {
         guard let update = MusicProHooks.updatePublicStyle else {
@@ -376,7 +378,7 @@ struct MusicProSettingsView: View {
                 Section(header: Text(mpText("Profile decorations", "Оформление профиля")), footer: Text(mpText(
                     "Like Discord's avatar decorations and profile themes. Everybody with kx7 (iPhone or Android) sees the frame around your avatar and the background of your profile. It is saved in your bio as invisible characters, without Premium.",
                     "Как украшения аватарки и темы профиля в Discord. Все, у кого kx7 (iPhone или Android), видят рамку вокруг вашей аватарки и фон вашего профиля. Хранится в описании профиля невидимыми символами, Premium не нужен."))) {
-                    Picker(mpText("Avatar frame", "Рамка аватарки"), selection: Binding(get: { self.decorFrame }, set: { value in
+                    Picker(mpText("Avatar decoration", "Украшение аватарки"), selection: Binding(get: { self.decorFrame }, set: { value in
                         self.decorFrame = value
                         KxPublicStyle.ownFrame = value
                         self.saveStyle()
@@ -385,13 +387,35 @@ struct MusicProSettingsView: View {
                             Text(KxDecor.frameName(id)).tag(id)
                         }
                     }
-                    Picker(mpText("Profile background", "Фон профиля"), selection: Binding(get: { self.decorBanner }, set: { value in
+                    Picker(mpText("Profile banner", "Баннер профиля"), selection: Binding(get: { self.decorBanner }, set: { value in
                         self.decorBanner = value
                         KxPublicStyle.ownBanner = value
                         self.saveStyle()
                     })) {
                         ForEach(0 ..< KxDecor.banners.count, id: \.self) { id in
                             Text(KxDecor.bannerName(id)).tag(id)
+                        }
+                        Text(KxDecor.bannerName(KxDecor.bannerPhoto)).tag(KxDecor.bannerPhoto)
+                    }
+                    if self.decorBanner == KxDecor.bannerPhoto {
+                        Text(mpText("The banner is your public profile photo: Settings > Privacy and Security > Profile Photos > Set Public Photo.", "Баннер — ваше публичное фото профиля: Настройки → Конфиденциальность → Фотографии профиля → «Установить публичное фото».")).font(.footnote).foregroundColor(.secondary)
+                    }
+                    Picker(mpText("Profile effect", "Эффект профиля"), selection: Binding(get: { self.decorEffect }, set: { value in
+                        self.decorEffect = value
+                        KxPublicStyle.ownEffect = value
+                        self.saveStyle()
+                    })) {
+                        ForEach(0 ..< KxDecor.effectNames.count, id: \.self) { id in
+                            Text(KxDecor.effectName(id)).tag(id)
+                        }
+                    }
+                    Picker(mpText("Nameplate", "Плашка имени"), selection: Binding(get: { self.decorNameplate }, set: { value in
+                        self.decorNameplate = value
+                        KxPublicStyle.ownNameplate = value
+                        self.saveStyle()
+                    })) {
+                        ForEach(0 ..< KxDecor.nameplates.count, id: \.self) { id in
+                            Text(KxDecor.nameplateName(id)).tag(id)
                         }
                     }
                     if self.styleSaving {

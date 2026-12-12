@@ -13,6 +13,7 @@ import EmojiTextAttachmentView
 import LokiRng
 import AvatarNode
 import BundleIconComponent
+import MusicPro
 
 private final class PatternContentsTarget: MultiAnimationRenderTarget {
     private let imageUpdated: (Bool) -> Void
@@ -227,6 +228,10 @@ public final class PeerInfoCoverComponent: Component {
         
         private var currentSize: CGSize?
         private var component: PeerInfoCoverComponent?
+        /// kx7: a kx7 user's profile effect over the cover.
+        private var kxEffectLayer: CAEmitterLayer?
+        private var kxEffectId: Int = 0
+        private var kxEffectSize = CGSize()
         private var state: EmptyComponentState?
         
         private var patternContentsTarget: PatternContentsTarget?
@@ -681,8 +686,28 @@ public final class PeerInfoCoverComponent: Component {
                     logoIcon.view?.removeFromSuperview()
                 }
             }
+
+            self.kxUpdateEffect(component: component, size: availableSize)
             
             return availableSize
+        }
+
+        private func kxUpdateEffect(component: PeerInfoCoverComponent, size: CGSize) {
+            var effect = 0
+            if case let .peer(peer)? = component.subject, case .user = peer {
+                effect = KxPublicStyle.effectOf(userId: peer.id.id._internalGetInt64Value())
+            }
+            if effect == self.kxEffectId && size == self.kxEffectSize {
+                return
+            }
+            self.kxEffectId = effect
+            self.kxEffectSize = size
+            self.kxEffectLayer?.removeFromSuperlayer()
+            self.kxEffectLayer = nil
+            if let layer = KxDecor.makeEffectLayer(effect: effect, size: size) {
+                self.kxEffectLayer = layer
+                self.layer.addSublayer(layer)
+            }
         }
     }
     

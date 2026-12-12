@@ -4185,6 +4185,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             if ((!(useForceThreeLines || SharedConfig.useThreeLinesLayout) || isForumCell()) && hasTags()) {
                 nameTop -= dp(isForumCell() ? 8 : 9);
             }
+            if (user != null && !isDialogFolder()) {
+                // kx7: a kx7 user's nameplate behind their row
+                org.telegram.messenger.musicpro.KxDecor.drawNameplateFor(canvas, currentAccount, user.id, 0, 0, getMeasuredWidth(), getMeasuredHeight());
+            }
             if (nameLayout != null) {
                 if (nameLayoutEllipsizeByGradient && !nameLayoutFits) {
                     if (nameLayoutEllipsizeLeft && fadePaint == null) {

@@ -1864,7 +1864,54 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
             }
+            kxDrawHeader(canvas, v);
         }
+
+        private org.telegram.messenger.ImageReceiver kxBannerImage;
+        private TLRPC.Photo kxBannerPhoto;
+
+        /** kx7: a kx7 user's banner photo (their public photo) and profile effect over the header. */
+        private void kxDrawHeader(Canvas canvas, float headerHeight) {
+            if (userId <= 0 || headerHeight <= 0) {
+                return;
+            }
+            final int banner = org.telegram.messenger.musicpro.KxDecor.bannerOf(currentAccount, userId);
+            if (banner == org.telegram.messenger.musicpro.KxDecor.BANNER_PHOTO && userInfo != null && userInfo.fallback_photo != null) {
+                if (kxBannerImage == null) {
+                    kxBannerImage = new org.telegram.messenger.ImageReceiver(this);
+                    kxBannerImage.onAttachedToWindow();
+                }
+                if (kxBannerPhoto != userInfo.fallback_photo) {
+                    kxBannerPhoto = userInfo.fallback_photo;
+                    final TLRPC.PhotoSize big = FileLoader.getClosestPhotoSizeWithSize(kxBannerPhoto.sizes, 1280);
+                    final TLRPC.PhotoSize small = FileLoader.getClosestPhotoSizeWithSize(kxBannerPhoto.sizes, 100);
+                    kxBannerImage.setImage(ImageLocation.getForPhoto(big, kxBannerPhoto), null, ImageLocation.getForPhoto(small, kxBannerPhoto), "b", null, 0, null, null, 0);
+                }
+                canvas.save();
+                canvas.clipRect(0, 0, getMeasuredWidth(), headerHeight);
+                kxBannerImage.setImageCoords(0, 0, getMeasuredWidth(), headerHeight);
+                kxBannerImage.draw(canvas);
+                // darker toward the bottom, so the name stays readable
+                if (kxShade == null || kxShadeHeight != headerHeight) {
+                    kxShadeHeight = headerHeight;
+                    kxShade = new Paint();
+                    kxShade.setShader(new android.graphics.LinearGradient(0, 0, 0, headerHeight, new int[]{0x33000000, 0x22000000, 0xAA000000}, new float[]{0f, 0.45f, 1f}, Shader.TileMode.CLAMP));
+                }
+                canvas.drawRect(0, 0, getMeasuredWidth(), headerHeight, kxShade);
+                canvas.restore();
+            }
+            final int effect = org.telegram.messenger.musicpro.KxDecor.effectOf(currentAccount, userId);
+            if (effect != 0) {
+                canvas.save();
+                canvas.clipRect(0, 0, getMeasuredWidth(), headerHeight);
+                org.telegram.messenger.musicpro.KxDecor.drawEffect(canvas, effect, getMeasuredWidth(), headerHeight);
+                canvas.restore();
+                invalidate();
+            }
+        }
+
+        private Paint kxShade;
+        private float kxShadeHeight;
 
         private final Paint gapPaint = new Paint();
         private final RectF previousMenuRect = new RectF();
@@ -5668,9 +5715,23 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             CanvasButton canvasButton;
 
+            private final int[] kxLoc = new int[2];
+            private final int[] kxImageLoc = new int[2];
+
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 super.dispatchDraw(canvas);
+                // kx7: a kx7 user's avatar decoration (Discord's), moving while the avatar is round and small
+                if (userId > 0 && avatarImage != null && !isPulledDown && currentExpandAnimatorValue < 0.02f && avatarImage.getWidth() > 0) {
+                    final int kxFrame = org.telegram.messenger.musicpro.KxDecor.frameOf(currentAccount, userId);
+                    if (kxFrame != 0) {
+                        getLocationInWindow(kxLoc);
+                        avatarImage.getLocationInWindow(kxImageLoc);
+                        final float size = avatarImage.getWidth() * avatarContainer.getScaleX();
+                        org.telegram.messenger.musicpro.KxDecor.drawFrame(canvas, kxFrame, kxImageLoc[0] - kxLoc[0] + size / 2f, kxImageLoc[1] - kxLoc[1] + size / 2f, size / 2f, false, avatarContainer.getAlpha(), true);
+                        invalidate();
+                    }
+                }
                 if (transitionOnlineText != null) {
                     canvas.save();
                     canvas.translate(onlineTextView.getX() + transitionOnlineTextOffsetX, onlineTextView.getY());

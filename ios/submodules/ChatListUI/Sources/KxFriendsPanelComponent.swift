@@ -41,6 +41,7 @@ public final class KxFriendsPanelComponent: Component {
     private final class Card: UIView {
         let avatarNode = AvatarNode(font: avatarPlaceholderFont(size: 18.0))
         let ring = UIView()
+        let plate = CAGradientLayer()
         let frameView = KxFrameView(frame: CGRect())
         let dot = UIView()
         let label = UILabel()
@@ -49,6 +50,12 @@ public final class KxFriendsPanelComponent: Component {
 
         override init(frame: CGRect) {
             super.init(frame: frame)
+            // kx7: their nameplate, a gradient behind the card
+            self.plate.startPoint = CGPoint(x: 0.0, y: 0.0)
+            self.plate.endPoint = CGPoint(x: 1.0, y: 1.0)
+            self.plate.cornerRadius = 16.0
+            self.plate.isHidden = true
+            self.layer.addSublayer(self.plate)
             self.ring.isUserInteractionEnabled = false
             self.ring.layer.borderWidth = 2.0
             self.ring.layer.cornerRadius = 29.0
@@ -81,6 +88,13 @@ public final class KxFriendsPanelComponent: Component {
 
         func update(context: AccountContext, theme: PresentationTheme, friend: KxFriend) {
             self.peer = friend.peer
+            if KxDecor.isValidNameplate(friend.nameplate) {
+                self.plate.isHidden = false
+                self.plate.colors = KxDecor.nameplates[friend.nameplate].map { KxDecor.color($0).withAlphaComponent(0.55).cgColor }
+                self.plate.frame = self.bounds.insetBy(dx: 3.0, dy: 1.0)
+            } else {
+                self.plate.isHidden = true
+            }
             let avatarSize: CGFloat = 52.0
             let width = self.bounds.width
             let avatarFrame = CGRect(x: floor((width - avatarSize) / 2.0), y: 6.0, width: avatarSize, height: avatarSize)

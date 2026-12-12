@@ -58,6 +58,8 @@ public class KxCustomizeActivity extends UniversalFragment {
     private static final int ID_PROFILE_COLOR = 12;
     private static final int ID_FRAME = 13;
     private static final int ID_BANNER = 14;
+    private static final int ID_EFFECT = 15;
+    private static final int ID_NAMEPLATE = 16;
     private static final int ID_WALLPAPER_BASE = 100;
 
     private boolean publicBusy;
@@ -168,16 +170,23 @@ public class KxCustomizeActivity extends UniversalFragment {
                     "Любой цвет из палитры Telegram, без Premium: его видите вы и все, у кого kx7, — на вашем имени и в профиле (он хранится в описании профиля невидимыми символами). Другие приложения показывают обычный цвет Telegram.")));
 
         items.add(UItem.asHeader(t("Profile decorations", "Оформление профиля")));
-        final UItem frameItem = UItem.asButton(ID_FRAME, decorIcon(KxDecor.FRAMES[Math.max(1, KxPublicStyle.ownFrame())]), t("Avatar frame", "Рамка аватарки"));
+        final UItem frameItem = UItem.asButton(ID_FRAME, decorIcon(KxDecor.FRAMES[Math.max(1, KxPublicStyle.ownFrame())]), t("Avatar decoration", "Украшение аватарки"));
         frameItem.textValue = KxDecor.frameName(KxPublicStyle.ownFrame());
         items.add(frameItem);
         final int ownBanner = KxPublicStyle.ownBanner();
-        final UItem bannerItem = UItem.asButton(ID_BANNER, ownBanner > 0 ? swatch(new int[]{KxDecor.BANNERS[ownBanner][0], KxDecor.BANNERS[ownBanner][1]}) : getContext().getResources().getDrawable(R.drawable.msg_colors), t("Profile background", "Фон профиля"));
+        final UItem bannerItem = UItem.asButton(ID_BANNER, ownBanner > 0 && ownBanner < KxDecor.BANNERS.length ? swatch(new int[]{KxDecor.BANNERS[ownBanner][0], KxDecor.BANNERS[ownBanner][1]}) : getContext().getResources().getDrawable(ownBanner == KxDecor.BANNER_PHOTO ? R.drawable.msg_photos : R.drawable.msg_colors), t("Profile banner", "Баннер профиля"));
         bannerItem.textValue = KxDecor.bannerName(ownBanner);
         items.add(bannerItem);
+        final UItem effectItem = UItem.asButton(ID_EFFECT, R.drawable.menu_premium_effects, t("Profile effect", "Эффект профиля"));
+        effectItem.textValue = KxDecor.effectName(KxPublicStyle.ownEffect());
+        items.add(effectItem);
+        final int ownPlate = KxPublicStyle.ownNameplate();
+        final UItem plateItem = UItem.asButton(ID_NAMEPLATE, ownPlate > 0 ? swatch(KxDecor.NAMEPLATES[ownPlate]) : getContext().getResources().getDrawable(R.drawable.msg_colors), t("Nameplate", "Плашка имени"));
+        plateItem.textValue = KxDecor.nameplateName(ownPlate);
+        items.add(plateItem);
         items.add(UItem.asShadow(t(
-                "Like Discord's avatar decorations and profile themes. Everybody with kx7 (Android or iPhone) sees the frame around your avatar in chats, the chat list and your profile, and the background of your profile. It is saved in your bio as invisible characters, without Premium.",
-                "Как украшения аватарки и темы профиля в Discord. Все, у кого kx7 (Android или iPhone), видят рамку вокруг вашей аватарки в чатах, в списке чатов и в профиле, а также фон вашего профиля. Хранится в описании профиля невидимыми символами, Premium не нужен.")));
+                "Like Discord's profile cosmetics. Everybody with kx7 (Android or iPhone) sees your avatar decoration in chats, the chat list and your profile, your banner and the effect on your profile, and your nameplate in chat lists. It is saved in your bio as invisible characters, without Premium. \"Your photo\" banner uses your public profile photo.",
+                "Как косметика профиля в Discord. Все, у кого kx7 (Android или iPhone), видят украшение вашей аватарки в чатах, в списке чатов и в профиле, баннер и эффект в вашем профиле и плашку имени в списках чатов. Хранится в описании профиля невидимыми символами, Premium не нужен. Баннер «Своё фото» — это ваше публичное фото профиля.")));
 
         items.add(UItem.asHeader(t("Seen by other kx7 users", "Видят другие пользователи kx7")));
         items.add(UItem.asCheck(ID_PUBLIC_SHARE, t("Gradient name for kx7 users", "Градиентный ник для пользователей kx7")).setChecked(KxPublicStyle.isSharing()));
@@ -343,7 +352,10 @@ public class KxCustomizeActivity extends UniversalFragment {
 
     private void showDecorPicker(boolean frames) {
         final int count = frames ? KxDecor.FRAMES.length : KxDecor.BANNERS.length;
-        final CharSequence[] labels = new CharSequence[count];
+        final CharSequence[] labels = new CharSequence[count + (frames ? 0 : 1)];
+        if (!frames) {
+            labels[count] = "🖼  " + t("Your photo…", "Своё фото…");
+        }
         for (int i = 0; i < count; i++) {
             final String name = frames ? KxDecor.frameName(i) : KxDecor.bannerName(i);
             final int[] c = frames ? KxDecor.FRAMES[i] : KxDecor.BANNERS[i];
@@ -358,11 +370,57 @@ public class KxCustomizeActivity extends UniversalFragment {
             labels[i] = label;
         }
         final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
-        builder.setTitle(frames ? t("Avatar frame", "Рамка аватарки") : t("Profile background", "Фон профиля"));
-        builder.setItems(labels, (dialog, which) -> {
+        builder.setTitle(frames ? t("Avatar decoration", "Украшение аватарки") : t("Profile banner", "Баннер профиля"));
+        builder.setItems(labels, (dialog, whichItem) -> {
+            final boolean photo = !frames && whichItem == count;
+            final int which = photo ? KxDecor.BANNER_PHOTO : whichItem;
+            if (photo) {
+                // the banner photo is your public profile photo, set on Telegram's own screen
+                presentFragment(new org.telegram.ui.PrivacyControlActivity(org.telegram.messenger.ContactsController.PRIVACY_RULES_TYPE_PHOTO));
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (getParentLayout() != null && getParentLayout().getLastFragment() != null) {
+                        BulletinFactory.of(getParentLayout().getLastFragment()).createSimpleBulletin(R.raw.info,
+                                t("Tap \"Set Public Photo\" below: that photo becomes your banner for kx7 users.",
+                                  "Нажмите внизу «Установить публичное фото»: это фото станет вашим баннером у пользователей kx7.")).show();
+                    }
+                }, 500);
+            }
             publicBusy = true;
             listView.adapter.update(true);
             KxPublicStyle.setDecor(currentAccount, frames ? which : -1, frames ? -1 : which, error -> {
+                publicBusy = false;
+                if (fragmentView == null) {
+                    return;
+                }
+                if (error != null) {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.error, error).show();
+                } else {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Saved: kx7 users see it now", "Сохранено: пользователи kx7 уже видят")).show();
+                }
+                listView.adapter.update(true);
+            });
+        });
+        showDialog(builder.create());
+    }
+
+    private void showEffectPicker(boolean effects) {
+        final int count = effects ? KxDecor.EFFECT_NAMES.length : KxDecor.NAMEPLATES.length;
+        final CharSequence[] labels = new CharSequence[count];
+        for (int i = 0; i < count; i++) {
+            labels[i] = effects ? KxDecor.effectName(i) : KxDecor.nameplateName(i);
+            if (!effects && KxDecor.NAMEPLATES[i] != null) {
+                final android.text.SpannableStringBuilder label = new android.text.SpannableStringBuilder("●●  " + labels[i]);
+                label.setSpan(new android.text.style.ForegroundColorSpan(KxDecor.NAMEPLATES[i][0]), 0, 1, 0);
+                label.setSpan(new android.text.style.ForegroundColorSpan(KxDecor.NAMEPLATES[i][1]), 1, 2, 0);
+                labels[i] = label;
+            }
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+        builder.setTitle(effects ? t("Profile effect", "Эффект профиля") : t("Nameplate", "Плашка имени"));
+        builder.setItems(labels, (dialog, which) -> {
+            publicBusy = true;
+            listView.adapter.update(true);
+            KxPublicStyle.setEffects(currentAccount, effects ? which : -1, effects ? -1 : which, error -> {
                 publicBusy = false;
                 if (fragmentView == null) {
                     return;
@@ -433,6 +491,10 @@ public class KxCustomizeActivity extends UniversalFragment {
     protected void onClick(UItem item, View view, int position, float x, float y) {
         if (item.id == ID_DISCORD_THEME) {
             applyDiscordLook();
+            return;
+        }
+        if (item.id == ID_EFFECT || item.id == ID_NAMEPLATE) {
+            showEffectPicker(item.id == ID_EFFECT);
             return;
         }
         if (item.id == ID_FRAME || item.id == ID_BANNER) {

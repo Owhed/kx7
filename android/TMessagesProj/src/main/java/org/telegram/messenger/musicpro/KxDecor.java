@@ -41,7 +41,19 @@ public final class KxDecor {
             {0xFF7C4DFF, 0xFF1A1A2E, 0xFFE040FB, 0xFF1A1A2E, 0xFF7C4DFF}, // 8 void
             {0xFFFFFFFF, 0xFFB0B0B0, 0xFFFFFFFF, 0xFF707070, 0xFFFFFFFF}, // 9 silver
             {0xFFF23F43, 0xFF2B0A0B, 0xFFF23F43, 0xFF2B0A0B, 0xFFF23F43}, // 10 blood
+            // decorations: a ring with a shape that reaches past the avatar (ORNAMENTS)
+            {0xFFFFD54F, 0xFFFFF3C4, 0xFFC9A227, 0xFFFFD54F},          // 11 crown
+            {0xFFFF9EC7, 0xFFFFFFFF, 0xFFFF9EC7},                      // 12 cat ears
+            {0xFFFFF59D, 0xFFFFFFFF, 0xFFFFF59D},                      // 13 halo
+            {0xFFB71C1C, 0xFFFF5252, 0xFF3E0000, 0xFFB71C1C},          // 14 horns
+            {0xFF7C4DFF, 0xFF40C4FF, 0xFF7C4DFF},                      // 15 stars
+            {0xFFFF3D00, 0xFFFFC400, 0xFFFF6D00, 0xFFFF3D00},          // 16 flames
+            {0xFFFF4081, 0xFFFF80AB, 0xFFF50057, 0xFFFF4081},          // 17 hearts
     };
+
+    /** The shape a frame adds outside the ring (0 = ring only). */
+    private static final int ORN_NONE = 0, ORN_CROWN = 1, ORN_EARS = 2, ORN_HALO = 3, ORN_HORNS = 4, ORN_STARS = 5, ORN_FLAMES = 6, ORN_HEARTS = 7;
+    private static final int[] ORNAMENTS = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ORN_CROWN, ORN_EARS, ORN_HALO, ORN_HORNS, ORN_STARS, ORN_FLAMES, ORN_HEARTS};
 
     public static final String[][] FRAME_NAMES = {
             {"None", "Без рамки"},
@@ -55,6 +67,13 @@ public final class KxDecor {
             {"Void", "Бездна"},
             {"Silver", "Серебро"},
             {"Blood", "Кровь"},
+            {"Crown", "Корона"},
+            {"Cat ears", "Кошачьи ушки"},
+            {"Halo", "Нимб"},
+            {"Horns", "Рожки"},
+            {"Stars", "Звёзды"},
+            {"Flames", "Пламя"},
+            {"Hearts", "Сердечки"},
     };
 
     /** Profile backgrounds: {edge, center, pattern} of the profile header. Index 0 is "none". */
@@ -86,12 +105,69 @@ public final class KxDecor {
             {"Dusk", "Сумерки"},
     };
 
+    /** Profile effects: an animation over the profile header. Index 0 is "none". */
+    public static final String[][] EFFECT_NAMES = {
+            {"None", "Без эффекта"},
+            {"Snow", "Снег"},
+            {"Sparkles", "Искры"},
+            {"Hearts", "Сердечки"},
+            {"Confetti", "Конфетти"},
+            {"Embers", "Угольки"},
+            {"Petals", "Лепестки"},
+    };
+
+    /** Nameplates: a gradient behind your name in chat lists. Index 0 is "none". */
+    public static final int[][] NAMEPLATES = {
+            null,
+            {0xFF5865F2, 0xFFB45CFF},
+            {0xFFFF5F6D, 0xFFFFC371},
+            {0xFF11998E, 0xFF38EF7D},
+            {0xFF2193B0, 0xFF6DD5ED},
+            {0xFFEE0979, 0xFFFF6A00},
+            {0xFF8E2DE2, 0xFF4A00E0},
+            {0xFFF7971E, 0xFFFFD200},
+            {0xFFFF9A9E, 0xFFFAD0C4},
+    };
+
+    public static final String[][] NAMEPLATE_NAMES = {
+            {"None", "Без плашки"},
+            {"Blurple", "Блёрпл"},
+            {"Sunset", "Закат"},
+            {"Mint", "Мята"},
+            {"Sky", "Небо"},
+            {"Lava", "Лава"},
+            {"Galaxy", "Галактика"},
+            {"Gold", "Золото"},
+            {"Peach", "Персик"},
+    };
+
+    /** The profile background "your public photo": the photo Telegram shows as the public profile photo. */
+    public static final int BANNER_PHOTO = 255;
+
+    public static boolean validEffect(int id) {
+        return id > 0 && id < EFFECT_NAMES.length;
+    }
+
+    public static boolean validNameplate(int id) {
+        return id > 0 && id < NAMEPLATES.length;
+    }
+
+    public static String effectName(int id) {
+        final String[] n = id >= 0 && id < EFFECT_NAMES.length ? EFFECT_NAMES[id] : EFFECT_NAMES[0];
+        return MusicProText.t(n[0], n[1]);
+    }
+
+    public static String nameplateName(int id) {
+        final String[] n = id >= 0 && id < NAMEPLATE_NAMES.length ? NAMEPLATE_NAMES[id] : NAMEPLATE_NAMES[0];
+        return MusicProText.t(n[0], n[1]);
+    }
+
     public static boolean validFrame(int id) {
         return id > 0 && id < FRAMES.length;
     }
 
     public static boolean validBanner(int id) {
-        return id > 0 && id < BANNERS.length;
+        return id > 0 && id < BANNERS.length || id == BANNER_PHOTO;
     }
 
     public static String frameName(int id) {
@@ -100,6 +176,9 @@ public final class KxDecor {
     }
 
     public static String bannerName(int id) {
+        if (id == BANNER_PHOTO) {
+            return MusicProText.t("Your photo", "Своё фото");
+        }
         final String[] n = id >= 0 && id < BANNER_NAMES.length ? BANNER_NAMES[id] : BANNER_NAMES[0];
         return MusicProText.t(n[0], n[1]);
     }
@@ -114,13 +193,23 @@ public final class KxDecor {
         return d[0];
     }
 
-    /** The profile background kx7 shows for a user (0 = none). */
+    /** The profile background kx7 shows for a user (0 = none, {@link #BANNER_PHOTO} = their public photo). */
     public static int bannerOf(int account, long userId) {
         final int[] d = decorOf(account, userId);
         return d[1];
     }
 
-    private static final int[] NONE = {0, 0};
+    /** The profile effect kx7 shows for a user (0 = none). */
+    public static int effectOf(int account, long userId) {
+        return decorOf(account, userId)[2];
+    }
+
+    /** The nameplate kx7 shows for a user (0 = none). */
+    public static int nameplateOf(int account, long userId) {
+        return decorOf(account, userId)[3];
+    }
+
+    private static final int[] NONE = {0, 0, 0, 0};
 
     private static int[] decorOf(int account, long userId) {
         if (userId <= 0) {
@@ -130,7 +219,7 @@ public final class KxDecor {
             for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                 final UserConfig config = UserConfig.getInstance(a);
                 if (config.isClientActivated() && config.getClientUserId() == userId) {
-                    return new int[]{KxPublicStyle.ownFrame(), KxPublicStyle.ownBanner()};
+                    return new int[]{KxPublicStyle.ownFrame(), KxPublicStyle.ownBanner(), KxPublicStyle.ownEffect(), KxPublicStyle.ownNameplate()};
                 }
             }
             final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
@@ -146,9 +235,11 @@ public final class KxDecor {
                 if (cached != null && cached[0] == full.about) {
                     return (int[]) cached[1];
                 }
-                int frame = KxPublicStyle.decodeByteAt(full.about, 2);
-                int banner = KxPublicStyle.decodeByteAt(full.about, 3);
-                final int[] d = {validFrame(frame) ? frame : 0, validBanner(banner) ? banner : 0};
+                final int frame = KxPublicStyle.decodeByteAt(full.about, 2);
+                final int banner = KxPublicStyle.decodeByteAt(full.about, 3);
+                final int effect = KxPublicStyle.decodeByteAt(full.about, 4);
+                final int nameplate = KxPublicStyle.decodeByteAt(full.about, 5);
+                final int[] d = {validFrame(frame) ? frame : 0, validBanner(banner) ? banner : 0, validEffect(effect) ? effect : 0, validNameplate(nameplate) ? nameplate : 0};
                 cache.put(userId, new Object[]{full.about, d});
                 return d;
             }
@@ -276,10 +367,283 @@ public final class KxDecor {
         gapPaint.setColor(Color.argb((int) (a * 0.55f), 255, 255, 255));
         gapPaint.setStrokeWidth(Math.max(1, stroke * 0.18f));
         canvas.drawCircle(cx, cy, ringRadius - stroke / 2f + gapPaint.getStrokeWidth() / 2f, gapPaint);
+
+        final int ornament = frame < ORNAMENTS.length ? ORNAMENTS[frame] : ORN_NONE;
+        if (ornament != ORN_NONE) {
+            drawOrnament(canvas, ornament, FRAMES[frame], cx, cy, ringRadius, stroke, a, spin);
+        }
+    }
+
+    private static final Paint ornFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Paint ornStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.Path path = new android.graphics.Path();
+
+    /** The decoration's shape, drawn around the ring of radius R (the avatar's edge plus the ring). */
+    private static void drawOrnament(Canvas canvas, int ornament, int[] colors, float cx, float cy, float R, float stroke, int alpha, boolean spin) {
+        final int c0 = colors[0], c1 = colors[Math.min(1, colors.length - 1)], c2 = colors[Math.min(2, colors.length - 1)];
+        ornFill.setStyle(Paint.Style.FILL);
+        ornFill.setShader(null);
+        ornStroke.setStyle(Paint.Style.STROKE);
+        ornStroke.setShader(null);
+        ornStroke.setStrokeJoin(Paint.Join.ROUND);
+        ornStroke.setStrokeCap(Paint.Cap.ROUND);
+        final float t = spin ? (System.currentTimeMillis() % 4000L) / 4000f : 0f;
+        switch (ornament) {
+            case ORN_CROWN: {
+                // a three-pointed crown sitting on top, a little tilted, with gems
+                canvas.save();
+                canvas.rotate(-12, cx, cy);
+                final float w = R * 1.05f, h = R * 0.62f, base = cy - R * 0.86f;
+                path.reset();
+                path.moveTo(cx - w / 2, base);
+                path.lineTo(cx - w / 2 - w * 0.06f, base - h);
+                path.lineTo(cx - w / 4, base - h * 0.55f);
+                path.lineTo(cx, base - h * 1.18f);
+                path.lineTo(cx + w / 4, base - h * 0.55f);
+                path.lineTo(cx + w / 2 + w * 0.06f, base - h);
+                path.lineTo(cx + w / 2, base);
+                path.close();
+                ornFill.setShader(new android.graphics.LinearGradient(cx, base - h, cx, base, c1, c0, android.graphics.Shader.TileMode.CLAMP));
+                ornFill.setAlpha(alpha);
+                canvas.drawPath(path, ornFill);
+                ornStroke.setColor(c2);
+                ornStroke.setAlpha(alpha);
+                ornStroke.setStrokeWidth(Math.max(1, stroke * 0.35f));
+                canvas.drawPath(path, ornStroke);
+                ornFill.setShader(null);
+                final int[] gems = {0xFFE53935, 0xFF1E88E5, 0xFF43A047};
+                for (int i = 0; i < 3; i++) {
+                    ornFill.setColor(gems[i]);
+                    ornFill.setAlpha(alpha);
+                    canvas.drawCircle(cx + (i - 1) * w * 0.3f, base - h * 0.22f, Math.max(2, R * 0.07f), ornFill);
+                }
+                canvas.restore();
+                break;
+            }
+            case ORN_EARS: {
+                for (int side = -1; side <= 1; side += 2) {
+                    final double ang = Math.toRadians(-90 + side * 42);
+                    final float bx = cx + (float) Math.cos(ang) * R * 0.92f, by = cy + (float) Math.sin(ang) * R * 0.92f;
+                    final double tip = Math.toRadians(-90 + side * 30);
+                    final float tx = cx + (float) Math.cos(tip) * R * 1.62f, ty = cy + (float) Math.sin(tip) * R * 1.62f;
+                    final double a1 = ang - Math.toRadians(24), a2 = ang + Math.toRadians(24);
+                    path.reset();
+                    path.moveTo(cx + (float) Math.cos(a1) * R * 0.9f, cy + (float) Math.sin(a1) * R * 0.9f);
+                    path.lineTo(tx, ty);
+                    path.lineTo(cx + (float) Math.cos(a2) * R * 0.9f, cy + (float) Math.sin(a2) * R * 0.9f);
+                    path.close();
+                    ornFill.setColor(c0);
+                    ornFill.setAlpha(alpha);
+                    canvas.drawPath(path, ornFill);
+                    // the pink inside of the ear
+                    path.reset();
+                    path.moveTo(bx + (tx - bx) * 0.15f - side * R * 0.08f, by + (ty - by) * 0.15f);
+                    path.lineTo(bx + (tx - bx) * 0.75f, by + (ty - by) * 0.75f);
+                    path.lineTo(bx + (tx - bx) * 0.15f + side * R * 0.12f, by + (ty - by) * 0.15f + R * 0.06f);
+                    path.close();
+                    ornFill.setColor(0xFFFF6FA9);
+                    ornFill.setAlpha(alpha);
+                    canvas.drawPath(path, ornFill);
+                }
+                break;
+            }
+            case ORN_HALO: {
+                final float hy = cy - R * 1.32f + (float) Math.sin(t * Math.PI * 2) * R * 0.04f;
+                final android.graphics.RectF oval = new android.graphics.RectF(cx - R * 0.62f, hy - R * 0.16f, cx + R * 0.62f, hy + R * 0.16f);
+                ornStroke.setColor(c0);
+                ornStroke.setAlpha((int) (alpha * 0.35f));
+                ornStroke.setStrokeWidth(stroke * 2.4f);
+                canvas.drawOval(oval, ornStroke);
+                ornStroke.setColor(c1);
+                ornStroke.setAlpha(alpha);
+                ornStroke.setStrokeWidth(stroke * 0.9f);
+                canvas.drawOval(oval, ornStroke);
+                break;
+            }
+            case ORN_HORNS: {
+                for (int side = -1; side <= 1; side += 2) {
+                    final double ang = Math.toRadians(-90 + side * 38);
+                    final float bx = cx + (float) Math.cos(ang) * R * 0.86f, by = cy + (float) Math.sin(ang) * R * 0.86f;
+                    path.reset();
+                    path.moveTo(bx - R * 0.2f, by + R * 0.04f);
+                    path.quadTo(bx + side * R * 0.05f, by - R * 0.55f, bx + side * R * 0.42f, by - R * 0.72f);
+                    path.quadTo(bx + side * R * 0.08f, by - R * 0.3f, bx + R * 0.2f, by + R * 0.04f);
+                    path.close();
+                    ornFill.setShader(new android.graphics.LinearGradient(bx, by, bx + side * R * 0.42f, by - R * 0.72f, c0, c1, android.graphics.Shader.TileMode.CLAMP));
+                    ornFill.setAlpha(alpha);
+                    canvas.drawPath(path, ornFill);
+                    ornFill.setShader(null);
+                }
+                break;
+            }
+            case ORN_STARS: {
+                for (int i = 0; i < 6; i++) {
+                    final double ang = Math.toRadians(-150 + i * 26 + t * 360) ;
+                    final float d = R * (1.18f + 0.1f * (i % 2));
+                    final float sx = cx + (float) Math.cos(ang) * d, sy = cy + (float) Math.sin(ang) * d;
+                    final float size = R * (i % 2 == 0 ? 0.2f : 0.13f);
+                    star(canvas, sx, sy, size, i % 2 == 0 ? c1 : c0, alpha);
+                }
+                break;
+            }
+            case ORN_FLAMES: {
+                for (int i = 0; i < 9; i++) {
+                    final double ang = Math.toRadians(-90 + (i - 4) * 22);
+                    final float flick = 1f + 0.15f * (float) Math.sin((t * 2 + i * 0.37f) * Math.PI * 2);
+                    final float len = R * (0.42f + 0.18f * (4 - Math.abs(i - 4)) / 4f) * flick;
+                    final float bx = cx + (float) Math.cos(ang) * R * 0.95f, by = cy + (float) Math.sin(ang) * R * 0.95f;
+                    final float tx = cx + (float) Math.cos(ang) * (R * 0.95f + len), ty = cy + (float) Math.sin(ang) * (R * 0.95f + len);
+                    final float nx = (float) -Math.sin(ang) * R * 0.13f, ny = (float) Math.cos(ang) * R * 0.13f;
+                    path.reset();
+                    path.moveTo(bx + nx, by + ny);
+                    path.quadTo((bx + tx) / 2 + nx * 1.2f, (by + ty) / 2 + ny * 1.2f, tx, ty);
+                    path.quadTo((bx + tx) / 2 - nx * 1.2f, (by + ty) / 2 - ny * 1.2f, bx - nx, by - ny);
+                    path.close();
+                    ornFill.setShader(new android.graphics.LinearGradient(bx, by, tx, ty, c1, c0, android.graphics.Shader.TileMode.CLAMP));
+                    ornFill.setAlpha(alpha);
+                    canvas.drawPath(path, ornFill);
+                    ornFill.setShader(null);
+                }
+                break;
+            }
+            case ORN_HEARTS: {
+                for (int i = 0; i < 5; i++) {
+                    final double ang = Math.toRadians(-140 + i * 25);
+                    final float bob = (float) Math.sin((t + i * 0.2f) * Math.PI * 2) * R * 0.05f;
+                    final float hx = cx + (float) Math.cos(ang) * R * 1.2f, hy = cy + (float) Math.sin(ang) * R * 1.2f + bob;
+                    heart(canvas, hx, hy, R * (i == 2 ? 0.26f : 0.18f), i % 2 == 0 ? c0 : c1, alpha);
+                }
+                break;
+            }
+        }
+    }
+
+    private static void star(Canvas canvas, float x, float y, float size, int color, int alpha) {
+        path.reset();
+        for (int k = 0; k < 8; k++) {
+            final double ang = Math.toRadians(-90 + k * 45);
+            final float d = k % 2 == 0 ? size : size * 0.38f;
+            final float px = x + (float) Math.cos(ang) * d, py = y + (float) Math.sin(ang) * d;
+            if (k == 0) {
+                path.moveTo(px, py);
+            } else {
+                path.lineTo(px, py);
+            }
+        }
+        path.close();
+        ornFill.setShader(null);
+        ornFill.setColor(color);
+        ornFill.setAlpha(alpha);
+        canvas.drawPath(path, ornFill);
+    }
+
+    private static void heart(Canvas canvas, float x, float y, float size, int color, int alpha) {
+        path.reset();
+        path.moveTo(x, y + size * 0.9f);
+        path.cubicTo(x - size * 1.4f, y - size * 0.1f, x - size * 0.7f, y - size * 1.1f, x, y - size * 0.35f);
+        path.cubicTo(x + size * 0.7f, y - size * 1.1f, x + size * 1.4f, y - size * 0.1f, x, y + size * 0.9f);
+        path.close();
+        ornFill.setShader(null);
+        ornFill.setColor(color);
+        ornFill.setAlpha(alpha);
+        canvas.drawPath(path, ornFill);
+    }
+
+    // ---- profile effects ----
+
+    private static final int PARTICLES = 26;
+
+    /** One frame of a profile effect over a w x h area; the caller redraws every frame. */
+    public static void drawEffect(Canvas canvas, int effect, float w, float h) {
+        if (!validEffect(effect) || w <= 0 || h <= 0) {
+            return;
+        }
+        final float time = (System.currentTimeMillis() % 600000L) / 1000f;
+        final float unit = AndroidUtilities.dp(1);
+        for (int i = 0; i < PARTICLES; i++) {
+            // fixed pseudo-random traits per particle
+            final float r1 = frac(i * 0.6180339f + 0.13f), r2 = frac(i * 0.4142135f + 0.71f), r3 = frac(i * 0.7320508f + 0.37f);
+            final float speed = 0.05f + r2 * 0.08f; // screen heights per second
+            float phase = frac(r1 + time * speed);
+            final boolean rising = effect == 5; // embers go up
+            final float y = (rising ? 1f - phase : phase) * (h + 20 * unit) - 10 * unit;
+            final float x = r3 * w + (float) Math.sin(time * (0.6f + r1) + i) * 14 * unit;
+            final float fade = Math.min(1f, Math.min(phase, 1f - phase) * 6f);
+            switch (effect) {
+                case 1: // snow
+                    ornFill.setShader(null);
+                    ornFill.setColor(0xFFFFFFFF);
+                    ornFill.setAlpha((int) (200 * fade));
+                    canvas.drawCircle(x, y, (1.5f + r2 * 2.5f) * unit, ornFill);
+                    break;
+                case 2: { // sparkles
+                    final float tw = 0.5f + 0.5f * (float) Math.sin(time * 4 + i * 1.7f);
+                    star(canvas, x, y, (3 + r2 * 4) * unit * (0.6f + 0.4f * tw), i % 3 == 0 ? 0xFFFFF59D : 0xFFFFFFFF, (int) (230 * fade * tw));
+                    break;
+                }
+                case 3: // hearts
+                    heart(canvas, x, y, (4 + r2 * 4) * unit, i % 2 == 0 ? 0xFFFF4081 : 0xFFFF80AB, (int) (220 * fade));
+                    break;
+                case 4: { // confetti
+                    final int[] cs = {0xFF5865F2, 0xFFFFD54F, 0xFFFF4081, 0xFF23A55A, 0xFF40C4FF};
+                    ornFill.setShader(null);
+                    ornFill.setColor(cs[i % cs.length]);
+                    ornFill.setAlpha((int) (235 * fade));
+                    canvas.save();
+                    canvas.rotate(time * 180 * (r1 - 0.5f) * 2 + i * 40, x, y);
+                    canvas.drawRect(x - 3 * unit, y - 1.5f * unit, x + 3 * unit, y + 1.5f * unit, ornFill);
+                    canvas.restore();
+                    break;
+                }
+                case 5: // embers
+                    ornFill.setShader(null);
+                    ornFill.setColor(i % 2 == 0 ? 0xFFFF6D00 : 0xFFFFC400);
+                    ornFill.setAlpha((int) (220 * fade));
+                    canvas.drawCircle(x, y, (1.2f + r2 * 2f) * unit, ornFill);
+                    break;
+                case 6: { // petals
+                    ornFill.setShader(null);
+                    ornFill.setColor(i % 2 == 0 ? 0xFFFFB7C5 : 0xFFFF8FAB);
+                    ornFill.setAlpha((int) (220 * fade));
+                    canvas.save();
+                    canvas.rotate(time * 90 + i * 33, x, y);
+                    canvas.drawOval(x - 4 * unit, y - 2 * unit, x + 4 * unit, y + 2 * unit, ornFill);
+                    canvas.restore();
+                    break;
+                }
+            }
+        }
+    }
+
+    private static float frac(float v) {
+        return v - (float) Math.floor(v);
+    }
+
+    // ---- nameplates ----
+
+    private static final Paint plateFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** A user's nameplate across a row (a chat list cell): their gradient, fading out to the right. */
+    public static void drawNameplateFor(Canvas canvas, int account, long userId, float left, float top, float right, float bottom) {
+        if (userId <= 0) {
+            return;
+        }
+        final int plate = nameplateOf(account, userId);
+        if (!validNameplate(plate)) {
+            return;
+        }
+        final int[] c = NAMEPLATES[plate];
+        plateFill.setShader(new android.graphics.LinearGradient(left, 0, right, 0,
+                new int[]{(c[0] & 0x00FFFFFF) | 0x66000000, (c[1] & 0x00FFFFFF) | 0x33000000, c[1] & 0x00FFFFFF},
+                new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(left, top, right, bottom, plateFill);
     }
 
     /** The profile background preset as Telegram's profile color, so the whole profile header follows it. */
     public static MessagesController.PeerColor bannerPeerColor(int banner) {
+        if (banner == BANNER_PHOTO) {
+            banner = 8; // under a photo: the dark "midnight" colors, so the names stay white
+        }
         if (!validBanner(banner)) {
             return null;
         }
