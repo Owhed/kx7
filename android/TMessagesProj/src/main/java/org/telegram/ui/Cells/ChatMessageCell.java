@@ -19593,13 +19593,19 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 final boolean wasVisible = avatarImage.getVisible();
                 avatarImage.setVisible(true, false);
                 if (isCompactMode()) {
-                    final float size = dp(NAME_AVATAR_COMPACT_SIZE);
-                    avatarImage.setImageCoords(avatarX + size / 2f * (1.0f - scale), ny + (nameLayout.getHeight() - size * scale) / 2f, size * scale, size * scale);
+                    // kx7: Discord's large avatar left of the name, its top level with the name's
+                    final float size = dp(KX_COMPACT_AVATAR_SIZE);
+                    avatarX = nx - dp(MessageObject.COMPACT_IN_AVATAR_GUTTER);
+                    avatarImage.setImageCoords(avatarX + size / 2f * (1.0f - scale), ny - dp(2) + size / 2f * (1.0f - scale), size * scale, size * scale);
                 } else {
                     avatarImage.setImageCoords(avatarX, ny + dp(13) * (1.0f - scale), dp(26) * scale, dp(26) * scale);
                 }
                 avatarImage.setAlpha(avatarAlpha);
                 avatarImage.draw(canvas);
+                if (currentMessageObject != null && currentMessageObject.getFromChatId() > 0) {
+                    // kx7: the sender's avatar frame, for kx7 users
+                    org.telegram.messenger.musicpro.KxDecor.drawFrameFor(canvas, currentAccount, currentMessageObject.getFromChatId(), avatarImage.getCenterX(), avatarImage.getCenterY(), avatarImage.getImageWidth() / 2f, avatarAlpha);
+                }
                 avatarImage.setImageCoords(wasX, wasY, wasWidth, wasHeight);
                 avatarImage.setAlpha(wasAlpha);
                 avatarImage.setVisible(wasVisible, false);
@@ -24305,7 +24311,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     int getCompactContentWidth() {
-        return (AndroidUtilities.isTablet() ? AndroidUtilities.getMinTabletSide() : getParentWidth()) - dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING * 2) - getCompactSideMenuWidth();
+        return (AndroidUtilities.isTablet() ? AndroidUtilities.getMinTabletSide() : getParentWidth()) - dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING + MessageObject.compactInLeftDp()) - getCompactSideMenuWidth();
     }
 
     // the topics side menu takes the chat's left side, compact content starts 16dp after it
@@ -24314,7 +24320,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     int getCompactLeft() {
-        return dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING);
+        return dp(MessageObject.compactInLeftDp()); // kx7: after the avatar column
     }
 
     // compact content ends 16dp from the chat edge: the cell is moved past the side menu (getCompactSideMenuShift)
@@ -24358,7 +24364,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     // incoming content (text, name, reply) starts 16dp from the chat edge instead of where a bubble would put it
     private int getCompactInShift() {
-        return isCompactIn() ? dp(MessageObject.COMPACT_IN_HORIZONTAL_PADDING) - dp(3 + 17) - getExtraTextX() : 0;
+        return isCompactIn() ? dp(MessageObject.compactInLeftDp()) - dp(3 + 17) - getExtraTextX() : 0;
     }
 
     // compact mode: incoming messages name their sender with an inline avatar in every chat, private chats and channels too
@@ -24426,10 +24432,11 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private float getNameAvatarOffset() {
-        return isCompactMode() ? dp(NAME_AVATAR_COMPACT_SIZE + 5) : dp(32.33f);
+        return isCompactMode() ? 0 : dp(32.33f); // kx7: the avatar is in its own column, not on the name's line
     }
 
     private static final int NAME_AVATAR_COMPACT_SIZE = 16;
+    private static final int KX_COMPACT_AVATAR_SIZE = 40;
 
     private boolean needDrawAvatarIgnoringCompact() {
         return (

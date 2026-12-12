@@ -309,7 +309,9 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
                                     } else {
                                         // kx7: the name style a kx7 user keeps in their bio
                                         let kxName = NSAttributedString(string: EnginePeer(peer).displayTitle(strings: self.strings, displayOrder: self.nameDisplayOrder), font: titleFont, textColor: titleTheme.rootController.navigationBar.primaryTextColor)
-                                        segments = [.text(0, KxPublicStyle.styledName(kxName, about: (peerView.cachedData as? CachedUserData)?.about))]
+                                        let kxAbout = (peerView.cachedData as? CachedUserData)?.about
+                                        KxPublicStyle.remember(userId: peer.id.id._internalGetInt64Value(), about: kxAbout)
+                                        segments = [.text(0, KxPublicStyle.styledName(kxName, about: kxAbout))]
                                     }
                                 }
                                 if peer.id != self.context.account.peerId {

@@ -2,6 +2,12 @@ import Foundation
 import UIKit
 import TelegramCore
 
+/// kx7: the colors of a profile background preset (KxDecor in MusicPro, which this module does not depend on). Set
+/// by the app.
+public enum KxProfileBanner {
+    public static var colors: ((Int) -> (edge: UInt32, center: UInt32)?)?
+}
+
 private extension PeerNameColors.Colors {
     init?(colors: EngineAvailableColorOptions.MultiColorPack) {
         if colors.colors.isEmpty {
@@ -133,6 +139,10 @@ public class PeerNameColors: Equatable {
     }
     
     public func getProfile(_ color: PeerNameColor, dark: Bool = false, subject: Subject = .background) -> Colors {
+        // kx7: a profile background preset (see KxPeerColorOverride.bannerBase)
+        if color.rawValue > KxPeerColorOverride.bannerBase, let banner = KxProfileBanner.colors?(Int(color.rawValue - KxPeerColorOverride.bannerBase)) {
+            return Colors(main: UIColor(rgb: banner.center), secondary: UIColor(rgb: banner.edge), tertiary: nil)
+        }
         switch subject {
         case .background:
             if dark, let colors = self.profileDarkColors[color.rawValue] {

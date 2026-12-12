@@ -3401,6 +3401,23 @@ public class MessagesController extends BaseController implements NotificationCe
             return peerColor;
         }
 
+        /** kx7: a profile background preset as a profile color (edge and center of the header, pattern). */
+        public static PeerColor fromKx(int edge, int center, int pattern) {
+            final PeerColor peerColor = new PeerColor();
+            peerColor.id = -2;
+            peerColor.hidden = true;
+            peerColor.colors[0] = edge;
+            peerColor.colors[1] = center;
+            peerColor.colors[2] = edge;
+            peerColor.colors[3] = center;
+            peerColor.colors[4] = 0xFFFFFFFF;
+            peerColor.colors[5] = 0xFFFFFFFF;
+            System.arraycopy(peerColor.colors, 0, peerColor.darkColors, 0, 6);
+            peerColor.patternColor = pattern;
+            peerColor.textColor = 0xFFFFFFFF;
+            return peerColor;
+        }
+
         public static PeerColor fromCollectible(TLRPC.EmojiStatus status) {
             if (!(status instanceof TLRPC.TL_emojiStatusCollectible)) return null;
             final TLRPC.TL_emojiStatusCollectible s = (TLRPC.TL_emojiStatusCollectible) status;

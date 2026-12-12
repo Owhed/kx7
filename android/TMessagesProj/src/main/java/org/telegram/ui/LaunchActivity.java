@@ -417,6 +417,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         instance = this;
         ApplicationLoader.postInitApplication();
         AndroidUtilities.checkDisplaySize(this, getResources().getConfiguration());
+        org.telegram.messenger.musicpro.KxDiscord.applyDefaultsOnce(); // kx7: the Discord look by default
         currentAccount = UserConfig.selectedAccount;
         if (BuildVars.DEBUG_VERSION || BuildVars.DEBUG_PRIVATE_VERSION) {
             registerDebugThemeReceiver();
@@ -7236,6 +7237,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     protected void onResume() {
         super.onResume();
         org.telegram.messenger.musicpro.KxAppTime.onResume(); // kx7
+        org.telegram.messenger.musicpro.KxPresenceLog.startAll(); // kx7: when chat partners were here
         org.telegram.messenger.musicpro.KxPublicStyle.ensureOnStart(currentAccount); // kx7
         WidgetMedia.onAppPaused(false);
         isResumed = true;

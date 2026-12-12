@@ -200,6 +200,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private NotificationCenter.ObserversGroup observersGroup;
 
+    private org.telegram.ui.MusicPro.KxQuickActions kxQuickActions;
+
     @Override
     public boolean onFragmentCreate() {
         if (observersGroup != null) {
@@ -795,9 +797,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         // MusicPro
-        items.add(SettingCell.Factory.of(100, 0xFFFF6B8B, 0xFFE0457B, R.drawable.musicpro_stats_settings, org.telegram.messenger.musicpro.MusicProText.t("Music stats", "Музыкальная статистика"), org.telegram.messenger.musicpro.MusicProText.t("Listening time and top tracks", "Время прослушивания и топ треков")));
-        items.add(SettingCell.Factory.of(102, 0xFFFF8A3D, 0xFFE0457B, R.drawable.msg_palette, org.telegram.messenger.musicpro.MusicProText.t("Customization", "Кастомизация"), org.telegram.messenger.musicpro.MusicProText.t("Title, gradient themes, message corners", "Заголовок, градиентные темы, углы сообщений")));
-        items.add(SettingCell.Factory.of(101, 0xFFB659FF, 0xFF617CFF, R.drawable.musicpro_bolt, "kx7 Settings", org.telegram.messenger.musicpro.MusicProText.t("Music, sleep timer, Pro mode, hidden settings", "Музыка, таймер сна, Pro-режим, скрытые настройки")));
+        if (kxQuickActions == null) {
+            kxQuickActions = new org.telegram.ui.MusicPro.KxQuickActions(getContext(), this); // kx7: Discord's button row
+        }
+        items.add(UItem.asCustom(103, kxQuickActions));
         items.add(UItem.asShadow(null));
 
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
@@ -1347,6 +1350,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             CharSequence subtitle,
             CharSequence value
         ) {
+            if (org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled()) {
+                // kx7: Discord's settings rows: plain icons in the text color, no colored squares
+                iconColorTop = 0;
+                iconColorBottom = 0;
+                iconView.setColorFilter(new android.graphics.PorterDuffColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), android.graphics.PorterDuff.Mode.SRC_IN));
+            }
             hasBackground = iconColorTop != 0 || iconColorBottom != 0;
             iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);
             titleView.setTranslationX(icon == 0 ? dp(2) : 0);

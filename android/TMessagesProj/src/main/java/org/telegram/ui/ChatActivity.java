@@ -4082,6 +4082,8 @@ public class ChatActivity extends BaseFragment implements
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/help", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
                 } else if (id == bot_settings) {
                     getSendMessagesHelper().sendMessage(SendMessagesHelper.SendMessageParams.of("/settings", dialog_id, null, null, null, false, null, null, null, true, 0, 0, null, false));
+                } else if (id == 9701 && currentUser != null) {
+                    presentFragment(new org.telegram.ui.MusicPro.KxPresenceActivity(currentUser.id));
                 } else if (id == search) {
                     openSearchWithText(isSupportedTags() ? "" : null);
                 } else if (id == translate) {
@@ -4491,6 +4493,10 @@ public class ChatActivity extends BaseFragment implements
 
             if (searchItem != null) {
                 headerItem.lazilyAddSubItem(search, R.drawable.msg_search, LocaleController.getString(R.string.Search));
+            }
+            if (currentUser != null && !currentUser.bot && !UserObject.isUserSelf(currentUser) && chatMode == 0) {
+                // kx7: when this person was online and read your messages
+                headerItem.lazilyAddSubItem(9701, R.drawable.msg_recent, org.telegram.messenger.musicpro.MusicProText.t("When they were here", "Когда заходил(а)"));
             }
             if (ChatObject.isBoostSupported(currentChat) && (getUserConfig().isPremium() || ChatObject.isBoosted(chatInfo) || ChatObject.hasAdminRights(currentChat))) {
                 RLottieDrawable drawable = new RLottieDrawable(R.raw.boosts, dp(24), dp(24));

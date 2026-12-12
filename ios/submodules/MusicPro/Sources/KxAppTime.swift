@@ -15,6 +15,11 @@ public enum MusicProHooks {
     public static var pauseTelegramMusic: (() -> Void)?
     /// The account statistics belong to right now.
     public static var currentOwner: (() -> Int64)?
+    /// Switches the app to the Discord look (dark neutral theme without bubbles, blurple accent). nil or an error text.
+    public static var applyDiscordStyle: ((@escaping (String?) -> Void) -> Void)?
+    /// Sets your name and profile color (Telegram's color id, -1 for none): into the bio for kx7 users and, with
+    /// Premium, as the real Telegram color. The callback gets nil or an error text.
+    public static var setProfileColor: ((Int, @escaping (String?) -> Void) -> Void)?
 }
 
 /// Counts the time the app is on screen, per account: while it is active, the elapsed time is written every

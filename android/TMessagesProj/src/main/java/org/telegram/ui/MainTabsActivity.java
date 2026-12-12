@@ -150,6 +150,22 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private UpdateLayoutWrapper updateLayoutWrapper;
     private FrameLayout tabsViewWrapper;
+    private org.telegram.ui.MusicPro.KxUserPanel kxUserPanel; // kx7: Discord's user panel on the chat list page
+    private int kxCurrentPosition = -1;
+
+    /** kx7: on the chat list page the user panel stands where the tab bar is; the other pages show the tab bar. */
+    private void kxApplyBottom() {
+        if (kxUserPanel == null || tabsView == null) {
+            return;
+        }
+        final boolean panel = kxCurrentPosition < 0 || kxCurrentPosition == positionChats();
+        final float factor = animatorTabsVisible.getFloatValue();
+        kxUserPanel.setAlpha(factor);
+        kxUserPanel.setVisibility(panel && factor > 0 ? View.VISIBLE : View.GONE);
+        if (panel) {
+            tabsView.setVisibility(View.GONE);
+        }
+    }
     private MainTabsLayout tabsView;
     private BlurredBackgroundDrawable tabsViewBackground;
     private View fadeView;
@@ -450,6 +466,16 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
         tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        if (org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled()) {
+            kxUserPanel = new org.telegram.ui.MusicPro.KxUserPanel(context,
+                    () -> {
+                        viewPager.scrollToPosition(POSITION_PROFILE);
+                        selectTab(POSITION_PROFILE, true);
+                    },
+                    () -> presentFragment(new NotificationsSettingsActivity()));
+            tabsViewWrapper.addView(kxUserPanel, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+            kxApplyBottom();
+        }
         tabsViewWrapper.setClipToPadding(false);
         contentView.addView(tabsViewWrapper, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
@@ -938,6 +964,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             GlassTabView tab = tabs[a];
             tab.setSelected(indexToPosition(a) == position, animated);
         }
+        kxCurrentPosition = position; // kx7
+        kxApplyBottom();
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -1261,6 +1289,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsView.setEnabled(factor > 1);
         tabsView.setAlpha(factor);
         tabsView.setVisibility(factor > 0 ? View.VISIBLE : View.GONE);
+        kxApplyBottom(); // kx7
     }
 
     @Override

@@ -1822,9 +1822,10 @@ public class MessageObject {
             }
             final int listWidth = getCompactListWidth();
             final float pad = AndroidUtilities.dp(COMPACT_IN_HORIZONTAL_PADDING);
+            final float padLeft = AndroidUtilities.dp(compactInLeftDp()); // kx7: after the avatar column
             final float gap = AndroidUtilities.dp(3);
             // with the topics side menu the cells are moved past it (ChatMessageCell#updateTranslation)
-            final float contentWidth = listWidth - pad * 2 - (messages.get(0).sideMenuEnabled ? AndroidUtilities.dp(ChatActivity.SIDE_MENU_WIDTH) : 0);
+            final float contentWidth = listWidth - pad - padLeft - (messages.get(0).sideMenuEnabled ? AndroidUtilities.dp(ChatActivity.SIDE_MENU_WIDTH) : 0);
             for (int a = 0; a < count; a++) {
                 final GroupedMessagePosition first = posArray.get(a);
                 if ((first.flags & POSITION_FLAG_LEFT) == 0) {
@@ -1856,10 +1857,10 @@ public class MessageObject {
                     final GroupedMessagePosition pos = row.get(b);
                     final boolean last = b == row.size() - 1;
                     pos.compactUnit = unit;
-                    pos.compactLeft = pad + units * unit;
+                    pos.compactLeft = padLeft + units * unit;
                     units += pos.pw;
                     pos.compactWidth = pos.pw * unit - (last ? 0 : gap);
-                    final int spanEnd = last ? 1000 : Math.round((pad + units * unit - gap / 2f) * 1000f / listWidth);
+                    final int spanEnd = last ? 1000 : Math.round((padLeft + units * unit - gap / 2f) * 1000f / listWidth);
                     pos.spanSize = spanEnd - spanStart;
                     pos.compactCellLeft = spanStart * listWidth / 1000f;
                     spanStart = spanEnd;
@@ -8765,6 +8766,13 @@ public class MessageObject {
 
     public boolean sideMenuEnabled;
     public static final int COMPACT_IN_HORIZONTAL_PADDING = 16;
+    /** kx7: Discord's column for the sender's avatar, left of incoming bubble-less messages. */
+    public static final int COMPACT_IN_AVATAR_GUTTER = 48;
+
+    /** kx7: where incoming bubble-less content starts: the padding plus the avatar column. */
+    public static int compactInLeftDp() {
+        return COMPACT_IN_HORIZONTAL_PADDING + COMPACT_IN_AVATAR_GUTTER;
+    }
 
     public int getMaxMessageTextWidth() {
         int maxWidth = 0;
@@ -8782,7 +8790,7 @@ public class MessageObject {
         if (hasCode && !isSaved) {
             maxWidth = generatedWithMinSize - dp(45 + 15);
             if (compactIn) {
-                maxWidth = generatedWithMinSize - dp(COMPACT_IN_HORIZONTAL_PADDING * 2) - compactSideMenuWidth;
+                maxWidth = generatedWithMinSize - dp(COMPACT_IN_HORIZONTAL_PADDING + compactInLeftDp()) - compactSideMenuWidth;
             } else if (sideMenuEnabled) {
                 maxWidth -= dp(64);
             } else if (needDrawAvatarInternal() && !isOutOwner() && !messageOwner.isThreadMessage) {
@@ -8802,7 +8810,7 @@ public class MessageObject {
             maxWidth = dp(200);
         }
         if (maxWidth == 0 && compactIn) {
-            maxWidth = generatedWithMinSize - dp(COMPACT_IN_HORIZONTAL_PADDING * 2) - compactSideMenuWidth;
+            maxWidth = generatedWithMinSize - dp(COMPACT_IN_HORIZONTAL_PADDING + compactInLeftDp()) - compactSideMenuWidth;
             if (getMedia(messageOwner) instanceof TLRPC.TL_messageMediaGame) {
                 maxWidth -= dp(10);
             }

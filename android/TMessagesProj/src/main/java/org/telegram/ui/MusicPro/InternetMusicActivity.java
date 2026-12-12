@@ -40,16 +40,18 @@ import org.telegram.ui.Components.UniversalFragment;
 import java.util.ArrayList;
 import java.util.Locale;
 
-/** Search music on the internet (Audius, Internet Archive), listen, and download what may be downloaded. */
+/** Search music on the internet (Audius, ccMixter, Internet Archive, Apple Music previews), listen, and download what may be downloaded. */
 public class InternetMusicActivity extends UniversalFragment implements InternetPlayer.Listener {
 
     private static final int ID_SEARCH = 1;
     private static final int ID_STATUS = 2;
+    private static final int ID_EXTERNAL = 3;
     private static final int ID_ROW = 1000;
 
     private LinearLayout searchBar;
     private EditText searchField;
     private TextView statusView;
+    private LinearLayout externalBar;
     private final ArrayList<ResultRow> rows = new ArrayList<>();
     private boolean loading;
     private String lastQuery;
@@ -99,8 +101,8 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         statusView.setPadding(dp(24), dp(24), dp(24), dp(24));
         statusView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         statusView.setText(t(
-                "Type an artist or a song. Results come from Audius and the Internet Archive: legal sources that allow listening, and downloading where the artist permits it.",
-                "Введите исполнителя или песню. Результаты из Audius и Internet Archive: это легальные источники, где можно слушать, а скачивать там, где разрешил автор."));
+                "Type an artist or a song. Full tracks come from Audius, ccMixter and the Internet Archive (free to download where the author allows it); Apple Music gives 30-second previews. Below the results you can open the same search in Spotify, Yandex Music, YouTube Music, VK and others.",
+                "Введите исполнителя или песню. Полные треки — из Audius, ccMixter и Internet Archive (их можно скачать, если автор разрешил). Из Apple Music — отрывки по 30 секунд. Под результатами можно открыть тот же поиск в Spotify, Яндекс Музыке, YouTube Music, VK и других."));
 
         setHasOwnBackground(true);
         fragmentView = super.createView(context);
@@ -145,6 +147,50 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         }
     }
 
+    /** Chips that open the same search in other streaming services (their app or site). */
+    private void buildExternalBar(String query) {
+        final Context context = getContext();
+        if (context == null) {
+            return;
+        }
+        externalBar = new LinearLayout(context);
+        externalBar.setOrientation(LinearLayout.VERTICAL);
+        externalBar.setPadding(dp(16), dp(10), dp(16), dp(12));
+        final TextView header = new TextView(context);
+        header.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        header.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
+        header.setText(t("Find in other services", "Найти в других сервисах"));
+        externalBar.addView(header);
+        final android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
+        scroll.setHorizontalScrollBarEnabled(false);
+        final LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        for (String[] link : InternetMusic.externalSearchLinks(query)) {
+            final TextView chip = new TextView(context);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            chip.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+            chip.setGravity(Gravity.CENTER);
+            chip.setPadding(dp(14), 0, dp(14), 0);
+            chip.setText(link[0]);
+            chip.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(16), getThemedColor(Theme.key_windowBackgroundGray), getThemedColor(Theme.key_listSelector)));
+            chip.setOnClickListener(v -> openUrl(link[1]));
+            chips.addView(chip, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 32, 0, 0, 8, 0));
+        }
+        scroll.addView(chips);
+        externalBar.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
+    }
+
+    private void openUrl(String url) {
+        try {
+            final android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url));
+            intent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+            getParentActivity().startActivity(intent);
+        } catch (Exception e) {
+            FileLog.e(e);
+            org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), url);
+        }
+    }
+
     private void runSearch() {
         final String query = searchField.getText().toString().trim();
         if (query.isEmpty() || loading && query.equals(lastQuery)) {
@@ -155,6 +201,7 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         loading = true;
         final int token = ++searchToken;
         rows.clear();
+        buildExternalBar(query);
         statusView.setText(t("Searching…", "Ищу…"));
         listView.adapter.update(true);
         InternetMusic.search(query, result -> {
@@ -189,9 +236,12 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
                 items.add(UItem.asCustom(ID_ROW + i, rows.get(i)));
             }
         }
+        if (externalBar != null) {
+            items.add(UItem.asCustom(ID_EXTERNAL, externalBar));
+        }
         items.add(UItem.asShadow(t(
-                "Downloads go to Music/kx7. Tracks marked \"listen only\" are not offered for download by their authors.",
-                "Скачанное сохраняется в папку «Музыка/kx7». Треки с пометкой «только слушать» авторы не разрешили скачивать.")));
+                "Downloads go to Music/kx7. Tracks marked \"listen only\" are not offered for download by their authors; \"preview\" tracks play 30 seconds, the arrow button opens the full track in its service.",
+                "Скачанное сохраняется в папку «Музыка/kx7». Треки «только слушать» авторы не разрешили скачивать; у треков «отрывок» играют 30 секунд, а кнопка со стрелкой открывает полный трек в сервисе.")));
     }
 
     @Override
@@ -280,7 +330,9 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
                 sb.append(String.format(Locale.US, "%d:%02d · ", track.durationSec / 60, track.durationSec % 60));
             }
             sb.append(track.sourceName());
-            if (!track.downloadable) {
+            if (track.previewOnly) {
+                sb.append(" · ").append(t("preview", "отрывок"));
+            } else if (!track.downloadable) {
                 sb.append(" · ").append(t("listen only", "только слушать"));
             }
             subtitle.setText(sb);
@@ -291,6 +343,11 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
             playButton.setOnClickListener(v -> InternetPlayer.getInstance().toggle(track));
             line.addView(playButton, LayoutHelper.createLinear(44, 44));
 
+            if (track.previewOnly && !TextUtils.isEmpty(track.pageUrl)) {
+                final ImageView openButton = makeButton(context, R.drawable.msg_openin);
+                openButton.setOnClickListener(v -> openUrl(track.pageUrl));
+                line.addView(openButton, LayoutHelper.createLinear(44, 44));
+            }
             if (track.downloadable) {
                 final ImageView downloadButton = makeButton(context, R.drawable.msg_download);
                 downloadButton.setOnClickListener(v -> download(track));

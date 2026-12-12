@@ -21,6 +21,7 @@ import ComponentFlow
 import EmojiStatusComponent
 import AppBundle
 import GlassBackgroundComponent
+import MusicPro
 
 private let timezoneOffset: Int32 = {
     let nowTimestamp = Int32(CFAbsoluteTimeGetCurrent() + NSTimeIntervalSince1970)
@@ -1112,6 +1113,8 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
     private let containerNode: ContextControllerSourceNode
     public let avatarNode: AvatarNode
     private var avatarVideoNode: AvatarVideoNode?
+    /// kx7: the author's avatar frame, for kx7 users.
+    private var kxFrameView: KxFrameView?
         
     private var cachedDataDisposable = MetaDisposable()
     private var hierarchyTrackingLayer: HierarchyTrackingLayer?
@@ -1376,6 +1379,29 @@ public final class ChatMessageAvatarHeaderNodeImpl: ListViewItemHeaderNode, Chat
         self.avatarNode.position = avatarFrame.center
         self.avatarNode.bounds = CGRect(origin: CGPoint(), size: avatarFrame.size)
         self.avatarNode.updateSize(size: avatarFrame.size)
+        self.kxUpdateFrame(avatarSize: avatarFrame.size.width)
+    }
+
+    private func kxUpdateFrame(avatarSize: CGFloat) {
+        var frameId = 0
+        if let peer = self.peer, case .user = peer {
+            frameId = KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value())
+        }
+        if frameId == 0 {
+            self.kxFrameView?.isHidden = true
+            return
+        }
+        let frameView: KxFrameView
+        if let current = self.kxFrameView {
+            frameView = current
+        } else {
+            frameView = KxFrameView(frame: CGRect())
+            self.kxFrameView = frameView
+            self.avatarNode.view.addSubview(frameView)
+        }
+        let outset = KxFrameView.outset(avatarSize: avatarSize)
+        frameView.frame = CGRect(origin: CGPoint(), size: CGSize(width: avatarSize, height: avatarSize)).insetBy(dx: -outset, dy: -outset)
+        frameView.update(frameId: frameId, avatarSize: avatarSize)
     }
 
     override public func animateRemoved(duration: Double) {

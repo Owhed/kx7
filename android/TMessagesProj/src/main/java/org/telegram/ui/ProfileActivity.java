@@ -5799,6 +5799,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (animatedEmojiDrawable != null && animatedEmojiDrawable.getImageReceiver() != null) {
                     animatedEmojiDrawable.getImageReceiver().startAnimation();
                 }
+                // kx7: a kx7 user's avatar frame (Discord's avatar decorations), turning while the avatar is round
+                final long kxUser = ProfileActivity.this.userId;
+                if (kxUser > 0 && !ProfileActivity.this.isPulledDown && ProfileActivity.this.currentExpandAnimatorValue < 0.02f) {
+                    final int kxFrame = org.telegram.messenger.musicpro.KxDecor.frameOf(ProfileActivity.this.getCurrentAccount(), kxUser);
+                    if (kxFrame != 0) {
+                        org.telegram.messenger.musicpro.KxDecor.drawFrame(canvas, kxFrame, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f, true, 1f, true);
+                        invalidate();
+                    }
+                }
             }
         };
         avatarImage.createBlurEffect(getActionsExtraHeight());
@@ -12352,6 +12361,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 final int colorId = UserObject.getProfileColorId(user);
                 final MessagesController.PeerColors peerColors = MessagesController.getInstance(currentAccount).profilePeerColors;
                 peerColor = peerColors == null ? null : peerColors.getColor(colorId);
+            }
+            // kx7: a kx7 user's profile background (Discord's profile themes) paints the whole header
+            final MessagesController.PeerColor kxBanner = org.telegram.messenger.musicpro.KxDecor.bannerPeerColor(org.telegram.messenger.musicpro.KxDecor.bannerOf(currentAccount, user.id));
+            if (kxBanner != null) {
+                peerColor = kxBanner;
             }
             if (wasPeerColor != peerColor) {
                 updatedPeerColor();

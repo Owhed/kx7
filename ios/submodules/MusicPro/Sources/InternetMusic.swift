@@ -3,15 +3,36 @@ import UIKit
 import AVFoundation
 import SwiftUI
 
-/// Music from open libraries: Audius (artists publish there themselves; some allow downloads) and the Internet
-/// Archive (free and public-domain recordings). The same sources as kx7 for Android.
+/// Music from open libraries: Audius (artists publish there themselves; some allow downloads), ccMixter (Creative
+/// Commons music) and the Internet Archive (free and public-domain recordings), plus 30-second Apple Music previews
+/// from the public iTunes Search API. The same sources as kx7 for Android.
 public struct InternetTrack: Identifiable, Equatable {
     public enum Source: Equatable {
         case audius
         case archive
+        case ccmixter
+        case itunes
+
+        public var name: String {
+            switch self {
+            case .audius: return "Audius"
+            case .archive: return "Internet Archive"
+            case .ccmixter: return "ccMixter"
+            case .itunes: return "Apple Music"
+            }
+        }
+
+        var prefix: String {
+            switch self {
+            case .audius: return "a:"
+            case .archive: return "i:"
+            case .ccmixter: return "c:"
+            case .itunes: return "t:"
+            }
+        }
     }
 
-    public var id: String { return (self.source == .audius ? "a:" : "i:") + self.sourceId }
+    public var id: String { return self.source.prefix + self.sourceId }
     public let source: Source
     public let sourceId: String
     public let title: String
@@ -20,6 +41,9 @@ public struct InternetTrack: Identifiable, Equatable {
     public let downloadable: Bool
     public let artworkUrl: URL?
     public var audioUrl: URL?
+    /// Only a short preview plays here; the full track is in its service (`pageUrl`).
+    public var previewOnly: Bool = false
+    public var pageUrl: URL? = nil
 
     public var statsKey: String {
         return MusicTrack.makeKey(title: self.title, artist: self.artist, fileId: nil)
@@ -57,7 +81,21 @@ public enum InternetMusicAPI {
         return value.map { "\($0)" } ?? ""
     }
 
-    /// Searches both libraries; results arrive once both have answered (or failed).
+    /// Search pages of big streaming services for the "find in…" buttons; they open in that service's app or site.
+    public static func externalSearchLinks(_ text: String) -> [(String, URL)] {
+        let q = query(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        let pairs: [(String, String)] = [
+            ("Spotify", "https://open.spotify.com/search/\(q)"),
+            ("Яндекс Музыка", "https://music.yandex.ru/search?text=\(q)"),
+            ("YouTube Music", "https://music.youtube.com/search?q=\(q)"),
+            ("VK Музыка", "https://vk.com/audio?q=\(q)"),
+            ("Apple Music", "https://music.apple.com/search?term=\(q)"),
+            ("SoundCloud", "https://soundcloud.com/search/sounds?q=\(q)"),
+        ]
+        return pairs.compactMap { name, link in URL(string: link).map { (name, $0) } }
+    }
+
+    /// Searches all sources; results arrive once all have answered (or failed): full tracks first, then previews.
     public static func search(_ text: String, completion: @escaping ([InternetTrack]) -> Void) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
@@ -66,6 +104,8 @@ public enum InternetMusicAPI {
         }
         var audiusResults: [InternetTrack] = []
         var archiveResults: [InternetTrack] = []
+        var ccmixterResults: [InternetTrack] = []
+        var itunesResults: [InternetTrack] = []
         let group = DispatchGroup()
 
         if let url = URL(string: "\(audius)/tracks/search?app_name=\(appName)&limit=25&query=\(query(trimmed))") {
@@ -119,8 +159,74 @@ public enum InternetMusicAPI {
             }
         }
 
+        if let url = URL(string: "https://ccmixter.org/api/query?f=json&search_type=any&limit=20&search=\(query(trimmed))") {
+            group.enter()
+            get(url) { json in
+                if let data = json as? [[String: Any]] {
+                    for o in data {
+                        guard let id = (o["upload_id"] as? NSNumber)?.stringValue, let files = o["files"] as? [[String: Any]] else {
+                            continue
+                        }
+                        var audio: URL?
+                        var duration = 0
+                        for f in files {
+                            let info = f["file_format_info"] as? [String: Any]
+                            if (info?["mime_type"] as? String) == "audio/mpeg", let link = f["download_url"] as? String, let url = URL(string: link) {
+                                audio = url
+                                duration = parseLength(info?["ps"] as? String ?? "")
+                                break
+                            }
+                        }
+                        guard let audioUrl = audio else {
+                            continue
+                        }
+                        var track = InternetTrack(
+                            source: .ccmixter,
+                            sourceId: id,
+                            title: o["upload_name"] as? String ?? "",
+                            artist: (o["user_real_name"] as? String) ?? (o["user_name"] as? String ?? ""),
+                            durationSec: duration,
+                            downloadable: true,
+                            artworkUrl: nil,
+                            audioUrl: audioUrl
+                        )
+                        track.pageUrl = (o["file_page_url"] as? String).flatMap(URL.init(string:))
+                        ccmixterResults.append(track)
+                    }
+                }
+                group.leave()
+            }
+        }
+
+        if let url = URL(string: "https://itunes.apple.com/search?media=music&entity=song&limit=20&term=\(query(trimmed))") {
+            group.enter()
+            get(url) { json in
+                if let root = json as? [String: Any], let data = root["results"] as? [[String: Any]] {
+                    for o in data {
+                        guard let id = (o["trackId"] as? NSNumber)?.stringValue, let preview = (o["previewUrl"] as? String).flatMap(URL.init(string:)) else {
+                            continue
+                        }
+                        var track = InternetTrack(
+                            source: .itunes,
+                            sourceId: id,
+                            title: o["trackName"] as? String ?? "",
+                            artist: o["artistName"] as? String ?? "",
+                            durationSec: ((o["trackTimeMillis"] as? NSNumber)?.intValue ?? 0) / 1000,
+                            downloadable: false,
+                            artworkUrl: (o["artworkUrl100"] as? String).flatMap(URL.init(string:)),
+                            audioUrl: preview
+                        )
+                        track.previewOnly = true
+                        track.pageUrl = (o["trackViewUrl"] as? String).flatMap(URL.init(string:))
+                        itunesResults.append(track)
+                    }
+                }
+                group.leave()
+            }
+        }
+
         group.notify(queue: .main) {
-            completion(audiusResults + archiveResults)
+            completion(audiusResults + ccmixterResults + archiveResults + itunesResults)
         }
     }
 
@@ -291,10 +397,12 @@ final class InternetMusicModel: ObservableObject {
     @Published var loading = false
     @Published var message: String?
     @Published var downloading: Set<String> = []
+    @Published var searchedQuery = ""
 
     func search() {
         let text = self.query
         self.loading = true
+        self.searchedQuery = text.trimmingCharacters(in: .whitespacesAndNewlines)
         InternetMusicAPI.search(text) { [weak self] results in
             guard let self = self, self.query == text else {
                 return
@@ -360,8 +468,8 @@ struct InternetMusicView: View {
         NavigationView {
             List {
                 Section(footer: Text(mpText(
-                    "Searches Audius and the Internet Archive: music that artists and libraries publish openly. Downloads are offered only where the author allows them; other tracks can be listened to here. Listening counts in your statistics.",
-                    "Поиск по Audius и Internet Archive — музыка, которую авторы и библиотеки выкладывают открыто. Скачать можно там, где автор это разрешил, остальное можно слушать здесь. Прослушивание идёт в статистику."))) {
+                    "Full tracks from Audius, ccMixter and the Internet Archive: download where the author allows it. Apple Music gives 30-second previews; the arrow opens the full track. Below the results the same search opens in Spotify, Yandex Music, YouTube Music, VK and others. Listening counts in your statistics.",
+                    "Полные треки — из Audius, ccMixter и Internet Archive: скачать можно, если автор разрешил. Из Apple Music — отрывки по 30 секунд, стрелка открывает полный трек. Под результатами тот же поиск можно открыть в Spotify, Яндекс Музыке, YouTube Music, VK и других. Прослушивание идёт в статистику."))) {
                     HStack {
                         TextField(mpText("Artist or track", "Исполнитель или трек"), text: self.$model.query, onCommit: { self.model.search() })
                             .autocapitalization(.none)
@@ -387,7 +495,7 @@ struct InternetMusicView: View {
                             .foregroundColor(.accentColor)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(track.title.isEmpty ? mpText("Untitled", "Без названия") : track.title).lineLimit(1)
-                                Text([track.artist, track.source == .audius ? "Audius" : "Internet Archive", self.durationText(track.durationSec)].filter { !$0.isEmpty }.joined(separator: " · "))
+                                Text([track.artist, track.source.name, self.durationText(track.durationSec)].filter { !$0.isEmpty }.joined(separator: " · "))
                                     .font(.footnote).foregroundColor(.secondary).lineLimit(1)
                             }
                             Spacer()
@@ -402,9 +510,35 @@ struct InternetMusicView: View {
                                     .buttonStyle(.plain)
                                     .foregroundColor(.accentColor)
                                 }
+                            } else if track.previewOnly {
+                                Text(mpText("preview", "отрывок")).font(.caption2).foregroundColor(.secondary)
+                                if let page = track.pageUrl {
+                                    Button(action: { UIApplication.shared.open(page) }) {
+                                        Image(systemName: "arrow.up.forward.app")
+                                            .font(.system(size: 22))
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundColor(.accentColor)
+                                }
                             } else {
                                 Text(mpText("listen only", "только слушать")).font(.caption2).foregroundColor(.secondary)
                             }
+                        }
+                    }
+                }
+                if !self.model.searchedQuery.isEmpty {
+                    Section(header: Text(mpText("Find in other services", "Найти в других сервисах"))) {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(InternetMusicAPI.externalSearchLinks(self.model.searchedQuery), id: \.0) { item in
+                                    Button(item.0) { UIApplication.shared.open(item.1) }
+                                        .buttonStyle(.plain)
+                                        .padding(.horizontal, 14)
+                                        .padding(.vertical, 7)
+                                        .background(Capsule().fill(Color.secondary.opacity(0.18)))
+                                }
+                            }
+                            .padding(.vertical, 4)
                         }
                     }
                 }

@@ -84,6 +84,9 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
     let globalControlPanelsContext: GlobalControlPanelsContext
     private(set) var globalControlPanelsContextState: GlobalControlPanelsContext.State?
     private var globalControlPanelsContextStateDisposable: Disposable?
+    /// kx7: the friends row in the header (the people you chat with, online first), on the root list only.
+    private(set) var kxFriends: [KxFriend] = []
+    private var kxFriendsDisposable: Disposable?
 
     // Stories (`ChatListV2ScreenStories.swift`).
     var storyPostingAvailability: StoriesConfiguration.PostingAvailability = .disabled
@@ -227,6 +230,19 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
             self.globalControlPanelsContextState = state
             self.headerContentUpdated(transition: .animated(duration: 0.4, curve: .spring))
         })
+        if case .chatList(.root) = location, !previewing, !isSideList {
+            // kx7: statistics in the account, time in the app, name style, presence (the old screen attaches it too)
+            KxAccountBridge.attach(context: context)
+            self.kxFriendsDisposable = (KxAccountBridge.friends.get()
+            |> deliverOnMainQueue).startStrict(next: { [weak self] friends in
+                guard let self else {
+                    return
+                }
+                let wasEmpty = self.kxFriends.isEmpty
+                self.kxFriends = friends
+                self.headerContentUpdated(transition: wasEmpty != friends.isEmpty ? .animated(duration: 0.4, curve: .spring) : .immediate)
+            })
+        }
 
         // Reference 2.1: the root waits for its list's first rows (arrived, not laid out: nothing lays the screen out
         // before it is ready) and the first story subscriptions (`setupStories`, CLC:1979-2167).
@@ -368,6 +384,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
         self.openMessageFromSearchDisposable.dispose()
         self.storyPostingAvailabilityDisposable?.dispose()
         self.globalControlPanelsContextStateDisposable?.dispose()
+        self.kxFriendsDisposable?.dispose()
         self.badgeDisposable?.dispose()
         self.pendingInlineDisposable.dispose()
     }

@@ -4840,6 +4840,10 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     checkTtl();
                 }
                 storyParams.forceState = s;
+                if (user != null && !isDialogFolder()) {
+                    // kx7: a kx7 user's avatar frame
+                    org.telegram.messenger.musicpro.KxDecor.drawFrameFor(canvas, currentAccount, user.id, storyParams.originalAvatarRect.centerX(), storyParams.originalAvatarRect.centerY(), storyParams.originalAvatarRect.width() / 2f, 1f);
+                }
             }
 
             if (!insideCommunityList && (chat != null && chat.linked_community_id != 0 || user != null && user.linked_community_id != 0) && !drawCommunityAvatar && isDialogCell && !isDialogFolder()) {

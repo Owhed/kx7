@@ -3,6 +3,16 @@ import Postbox
 
 public let anonymousSavedMessagesId: Int64 = 2666000
 
+/// kx7: a user's name and profile color chosen in kx7 (kept in their bio), by user id; nil keeps Telegram's.
+/// Set by the app; must be cheap and thread-safe, as names are laid out off the main thread.
+public enum KxPeerColorOverride {
+    public static var provider: ((Int64) -> Int32?)?
+    /// kx7: a user's profile background (Discord's profile themes), by user id: 1... or nil. It is shown as the
+    /// profile color `bannerBase + id`, which `PeerNameColors.getProfile` turns into the background's colors.
+    public static var bannerProvider: ((Int64) -> Int32?)?
+    public static let bannerBase: Int32 = 10000
+}
+
 public extension RestrictionRule {
     // The server may join several platforms with a dash ("ios-android").
     func appliesTo(platform: String, contentSettings: ContentSettings) -> Bool {
@@ -338,6 +348,9 @@ public extension Peer {
     var nameColor: PeerColor? {
         switch self {
         case let user as TelegramUser:
+            if let kxColor = KxPeerColorOverride.provider?(self.id.id._internalGetInt64Value()) {
+                return .preset(PeerNameColor(rawValue: kxColor))
+            }
             if let nameColor = user.nameColor {
                 return nameColor
             } else {
@@ -368,6 +381,12 @@ public extension Peer {
     var profileColor: PeerNameColor? {
         switch self {
         case let user as TelegramUser:
+            if let kxBanner = KxPeerColorOverride.bannerProvider?(self.id.id._internalGetInt64Value()) {
+                return PeerNameColor(rawValue: KxPeerColorOverride.bannerBase + kxBanner)
+            }
+            if let kxColor = KxPeerColorOverride.provider?(self.id.id._internalGetInt64Value()), kxColor < 7 {
+                return PeerNameColor(rawValue: kxColor)
+            }
             return user.profileColor
         case let channel as TelegramChannel:
             return channel.profileColor
@@ -385,6 +404,12 @@ public extension Peer {
         }
         switch self {
         case let user as TelegramUser:
+            if let kxBanner = KxPeerColorOverride.bannerProvider?(self.id.id._internalGetInt64Value()) {
+                return PeerNameColor(rawValue: KxPeerColorOverride.bannerBase + kxBanner)
+            }
+            if let kxColor = KxPeerColorOverride.provider?(self.id.id._internalGetInt64Value()), kxColor < 7 {
+                return PeerNameColor(rawValue: kxColor)
+            }
             return user.profileColor
         case let channel as TelegramChannel:
             return channel.profileColor

@@ -3,12 +3,14 @@ import UIKit
 
 /// Looks that other kx7 users see (like Nitro's display name styles). There is no kx7 server, so the style travels
 /// in the profile bio as a short run of invisible characters: a 4-character prefix, then 8 characters carrying 2 bytes
-/// (4 values per character). Byte 0 is the name gradient, byte 1 is reserved. The same format as kx7 for Android.
+/// (4 values per character). Byte 0 is the name gradient, byte 1 the profile color + 1, byte 2 the avatar frame and
+/// byte 3 the profile background (`KxDecor`); older kx7 wrote only bytes 0 and 1. The same format as kx7 for Android.
 public enum KxPublicStyle {
     // Work on Unicode scalars, not Characters: Swift merges zero-width joiners into the neighbouring grapheme.
     private static let digits: [UInt32] = [0x200B, 0x200C, 0x200D, 0x2060]
     private static let prefix: [UInt32] = [0x200D, 0x200C, 0x200D, 0x200C]
     private static let payloadCount = 8
+    private static let payloadCountMax = 16
 
     public static let gradientNames: [(String, String)] = [
         ("Plain", "Обычный"),
@@ -62,14 +64,15 @@ public enum KxPublicStyle {
 
     // MARK: encoding
 
-    public static func encode(gradient: Int) -> String {
+    public static func encode(gradient: Int, color: Int = -1, frame: Int = 0, banner: Int = 0) -> String {
         var scalars = String.UnicodeScalarView()
         for value in prefix {
             if let scalar = Unicode.Scalar(value) {
                 scalars.append(scalar)
             }
         }
-        for byte in [gradient & 0xFF, 0] {
+        let bytes = frame > 0 || banner > 0 ? [gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF] : [gradient & 0xFF, (color + 1) & 0xFF]
+        for byte in bytes {
             var shift = 6
             while shift >= 0 {
                 if let scalar = Unicode.Scalar(digits[(byte >> shift) & 3]) {
@@ -100,6 +103,146 @@ public enum KxPublicStyle {
         return nil
     }
 
+    /// Byte `index` of the hidden part, or 0 when there is none or it is shorter (older kx7).
+    public static func decodeByte(about: String?, index: Int) -> Int {
+        let values = scalars(about)
+        guard let at = lastPrefix(in: values) else {
+            return 0
+        }
+        let start = at + prefix.count + index * 4
+        guard values.count >= start + 4 else {
+            return 0
+        }
+        var value = 0
+        for i in 0 ..< 4 {
+            guard let d = digits.firstIndex(of: values[start + i]) else {
+                return 0
+            }
+            value = (value << 2) | d
+        }
+        return value
+    }
+
+    /// Your avatar frame (`KxDecor.frames`), 0 for none.
+    public static var ownFrame: Int {
+        get {
+            let value = UserDefaults.standard.integer(forKey: "kx7.publicFrame")
+            return KxDecor.isValidFrame(value) ? value : 0
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.publicFrame") }
+    }
+
+    /// Your profile background (`KxDecor.banners`), 0 for none.
+    public static var ownBanner: Int {
+        get {
+            let value = UserDefaults.standard.integer(forKey: "kx7.publicBanner")
+            return KxDecor.isValidBanner(value) ? value : 0
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.publicBanner") }
+    }
+
+    private static var knownDecor: [Int64: (Int, Int)] = [:]
+
+    /// The avatar frame kx7 shows for a user (0 = none): yours for your accounts, else from their bio if read.
+    public static func frameOf(userId: Int64) -> Int {
+        colorLock.lock()
+        let own = ownIds.contains(userId)
+        let known = knownDecor[userId]
+        colorLock.unlock()
+        if own {
+            return ownFrame
+        }
+        return known?.0 ?? 0
+    }
+
+    /// The profile background kx7 shows for a user (0 = none).
+    public static func bannerOf(userId: Int64) -> Int {
+        colorLock.lock()
+        let own = ownIds.contains(userId)
+        let known = knownDecor[userId]
+        colorLock.unlock()
+        if own {
+            return ownBanner
+        }
+        return known?.1 ?? 0
+    }
+
+    /// Your name and profile color (Telegram's color id), or -1 for Telegram's own.
+    public static var ownColor: Int {
+        get { return UserDefaults.standard.object(forKey: "kx7.publicColor") as? Int ?? -1 }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.publicColor") }
+    }
+
+    /// Telegram's seven basic name colors, in its order (red, orange, violet, green, cyan, blue, pink).
+    public static let basicColorNames: [(String, String)] = [
+        ("Red", "Красный"), ("Orange", "Оранжевый"), ("Violet", "Фиолетовый"), ("Green", "Зелёный"),
+        ("Cyan", "Бирюзовый"), ("Blue", "Синий"), ("Pink", "Розовый"),
+    ]
+
+    public static func colorName(_ id: Int) -> String {
+        if id < 0 {
+            return mpText("As in Telegram", "Как в Telegram")
+        }
+        if id < basicColorNames.count {
+            return mpText(basicColorNames[id].0, basicColorNames[id].1)
+        }
+        return mpText("Color ", "Цвет ") + "\(id + 1)"
+    }
+
+    private static let colorLock = NSLock()
+    private static var knownColors: [Int64: Int] = [:]
+    /// The signed-in accounts' own ids: they show your own color choice.
+    private static var ownIds: Set<Int64> = []
+
+    public static func addOwnId(_ id: Int64) {
+        colorLock.lock()
+        ownIds.insert(id)
+        colorLock.unlock()
+    }
+
+    /// Remembers the color a user keeps in their bio (from wherever the app has read it).
+    public static func remember(userId: Int64, about: String?) {
+        let color = decodeColor(about: about)
+        let frame = decodeByte(about: about, index: 2)
+        let banner = decodeByte(about: about, index: 3)
+        colorLock.lock()
+        knownColors[userId] = color
+        knownDecor[userId] = (KxDecor.isValidFrame(frame) ? frame : 0, KxDecor.isValidBanner(banner) ? banner : 0)
+        colorLock.unlock()
+    }
+
+    /// The kx7 color to show for a user, or nil for Telegram's own. Cheap and thread-safe.
+    public static func colorOverride(userId: Int64) -> Int32? {
+        colorLock.lock()
+        let own = ownIds.contains(userId)
+        let known = knownColors[userId]
+        colorLock.unlock()
+        if own {
+            let color = ownColor
+            return color >= 0 ? Int32(color) : nil
+        }
+        if let known = known, known >= 0 {
+            return Int32(known)
+        }
+        return nil
+    }
+
+    /// The profile color id hidden in a bio, or -1.
+    public static func decodeColor(about: String?) -> Int {
+        let values = scalars(about)
+        guard let at = lastPrefix(in: values), values.count >= at + prefix.count + payloadCount else {
+            return -1
+        }
+        var value = 0
+        for i in 4 ..< 8 {
+            guard let d = digits.firstIndex(of: values[at + prefix.count + i]) else {
+                return -1
+            }
+            value = (value << 2) | d
+        }
+        return value > 0 ? value - 1 : -1
+    }
+
     /// The gradient index hidden in a bio, or 0.
     public static func decodeGradient(about: String?) -> Int {
         let values = scalars(about)
@@ -121,7 +264,7 @@ public enum KxPublicStyle {
         var values = scalars(about)
         while let at = lastPrefix(in: values) {
             var end = at + prefix.count
-            while end < values.count && end < at + prefix.count + payloadCount && digits.contains(values[end]) {
+            while end < values.count && end < at + prefix.count + payloadCountMax && digits.contains(values[end]) {
                 end += 1
             }
             values.removeSubrange(at ..< end)
@@ -138,7 +281,10 @@ public enum KxPublicStyle {
     /// The bio to save: the visible text plus the hidden style when sharing is on.
     public static func withMarker(_ about: String?) -> String {
         let visible = strip(about)
-        return isSharing ? visible + encode(gradient: ownGradient) : visible
+        let color = ownColor
+        let frame = ownFrame
+        let banner = ownBanner
+        return isSharing || color >= 0 || frame > 0 || banner > 0 ? visible + encode(gradient: isSharing ? ownGradient : 0, color: color, frame: frame, banner: banner) : visible
     }
 
     // MARK: display

@@ -28,17 +28,23 @@ import org.telegram.tgnet.tl.TL_account;
  * (4 values per character). Telegram and other apps show nothing; kx7 reads it and draws the name with the gradient
  * in the chat header and the profile.
  *
- * Byte 0: name gradient (KxStyle preset index). Byte 1: reserved (0).
+ * Byte 0: name gradient (KxStyle preset index, 0 = none). Byte 1: profile color + 1 (Telegram's color id, 0 = none).
+ * Byte 2: avatar frame, byte 3: profile background ({@link KxDecor}, 0 = none). Older kx7 wrote only bytes 0 and 1
+ * (8 characters); readers take bytes 2 and 3 only when they are there.
  */
 public final class KxPublicStyle {
 
     private static final char[] DIGITS = {'​', '‌', '‍', '⁠'};
     private static final String PREFIX = "‍‌‍‌";
     private static final int PAYLOAD_CHARS = 8;
+    private static final int PAYLOAD_CHARS_MAX = 16;
 
     private static final String PREFS = "musicpro";
     private static final String KEY_SHARE = "kx_public_share";
     private static final String KEY_GRADIENT = "kx_public_gradient";
+    private static final String KEY_COLOR = "kx_public_color";
+    private static final String KEY_FRAME = "kx_public_frame";
+    private static final String KEY_BANNER = "kx_public_banner";
 
     private static boolean checkedThisSession;
 
@@ -60,9 +66,11 @@ public final class KxPublicStyle {
 
     // ---- encoding ----
 
-    static String encode(int gradient) {
+    static String encode(int gradient, int color, int frame, int banner) {
         final StringBuilder sb = new StringBuilder(PREFIX);
-        final int[] bytes = {gradient & 0xFF, 0};
+        final int[] bytes = frame > 0 || banner > 0
+                ? new int[]{gradient & 0xFF, (color + 1) & 0xFF, frame & 0xFF, banner & 0xFF}
+                : new int[]{gradient & 0xFF, (color + 1) & 0xFF};
         for (int b : bytes) {
             for (int shift = 6; shift >= 0; shift -= 2) {
                 sb.append(DIGITS[(b >> shift) & 3]);
@@ -78,6 +86,57 @@ public final class KxPublicStyle {
             }
         }
         return -1;
+    }
+
+    /** One byte of the hidden part (0 or 1), or -1 when there is none. */
+    private static int decodeByte(String about, int index) {
+        if (about == null) {
+            return -1;
+        }
+        final int at = about.lastIndexOf(PREFIX);
+        if (at < 0 || about.length() < at + PREFIX.length() + PAYLOAD_CHARS) {
+            return -1;
+        }
+        int value = 0;
+        for (int i = 0; i < 4; i++) {
+            final int d = digit(about.charAt(at + PREFIX.length() + index * 4 + i));
+            if (d < 0) {
+                return -1;
+            }
+            value = (value << 2) | d;
+        }
+        return value;
+    }
+
+    /** Byte {@code index} of the hidden part, or 0 when the bio has none or a shorter one (older kx7). */
+    public static int decodeByteAt(String about, int index) {
+        if (about == null) {
+            return 0;
+        }
+        final int at = about.lastIndexOf(PREFIX);
+        final int start = at + PREFIX.length() + index * 4;
+        if (at < 0 || about.length() < start + 4) {
+            return 0;
+        }
+        int value = 0;
+        for (int i = 0; i < 4; i++) {
+            final int d = digit(about.charAt(start + i));
+            if (d < 0) {
+                return 0;
+            }
+            value = (value << 2) | d;
+        }
+        return value;
+    }
+
+    public static boolean hasMarker(String about) {
+        return about != null && about.contains(PREFIX);
+    }
+
+    /** The profile color id hidden in a bio, or -1. */
+    public static int decodeColor(String about) {
+        final int value = decodeByte(about, 1);
+        return value > 0 ? value - 1 : -1;
     }
 
     /** The gradient index hidden in a bio, or 0. */
@@ -108,7 +167,7 @@ public final class KxPublicStyle {
         int at = about.indexOf(PREFIX);
         while (at >= 0) {
             int end = at + PREFIX.length();
-            while (end < about.length() && end < at + PREFIX.length() + PAYLOAD_CHARS && digit(about.charAt(end)) >= 0) {
+            while (end < about.length() && end < at + PREFIX.length() + PAYLOAD_CHARS_MAX && digit(about.charAt(end)) >= 0) {
                 end++;
             }
             about = about.substring(0, at) + about.substring(end);
@@ -120,7 +179,10 @@ public final class KxPublicStyle {
     /** The bio to save: the visible text plus the hidden style when sharing is on. */
     public static String withMarker(String visibleAbout) {
         final String visible = strip(visibleAbout);
-        return isSharing() ? visible + encode(ownGradient()) : visible;
+        final int color = ownColor();
+        final int frame = ownFrame();
+        final int banner = ownBanner();
+        return isSharing() || color >= 0 || frame > 0 || banner > 0 ? visible + encode(isSharing() ? ownGradient() : 0, color, frame, banner) : visible;
     }
 
     // ---- display ----
@@ -176,6 +238,101 @@ public final class KxPublicStyle {
 
     // ---- writing your own bio ----
 
+    // ---- profile color ----
+
+    /** Your avatar frame ({@link KxDecor#FRAMES}), 0 for none. */
+    public static int ownFrame() {
+        final int f = prefs().getInt(KEY_FRAME, 0);
+        return KxDecor.validFrame(f) ? f : 0;
+    }
+
+    /** Your profile background ({@link KxDecor#BANNERS}), 0 for none. */
+    public static int ownBanner() {
+        final int b = prefs().getInt(KEY_BANNER, 0);
+        return KxDecor.validBanner(b) ? b : 0;
+    }
+
+    /** Sets your frame and background (pass -1 to keep one) and writes them into the bio for other kx7 users. */
+    public static void setDecor(int account, int frame, int banner, Utilities.Callback<String> onDone) {
+        final SharedPreferences.Editor editor = prefs().edit();
+        if (frame >= 0) {
+            editor.putInt(KEY_FRAME, frame);
+        }
+        if (banner >= 0) {
+            editor.putInt(KEY_BANNER, banner);
+        }
+        editor.apply();
+        KxStyle.version++;
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+        writeBio(account, onDone);
+    }
+
+    /** Your profile color (Telegram's color id), or -1 for none. */
+    public static int ownColor() {
+        return prefs().getInt(KEY_COLOR, -1);
+    }
+
+    private static final java.util.HashMap<Long, Object[]> colorCache = new java.util.HashMap<>();
+
+    /**
+     * The profile color kx7 shows for a user: your own choice for yourself, the one hidden in a kx7 user's bio for
+     * them, or -1 to keep Telegram's. Called whenever a name or a profile is drawn, so it only reads cached data.
+     */
+    public static int colorOverride(long userId) {
+        try {
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                final UserConfig config = UserConfig.getInstance(a);
+                if (config.isClientActivated() && config.getClientUserId() == userId) {
+                    return ownColor();
+                }
+            }
+            for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                if (!UserConfig.getInstance(a).isClientActivated()) {
+                    continue;
+                }
+                final TLRPC.UserFull full = MessagesController.getInstance(a).getUserFull(userId);
+                if (full == null || full.about == null) {
+                    continue;
+                }
+                synchronized (colorCache) {
+                    final Object[] cached = colorCache.get(userId);
+                    if (cached != null && cached[0] == full.about) {
+                        return (Integer) cached[1];
+                    }
+                    final int color = decodeColor(full.about);
+                    colorCache.put(userId, new Object[]{full.about, color});
+                    return color;
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        return -1;
+    }
+
+    /**
+     * Sets your profile color. Everybody with kx7 sees it (it goes into the bio, like the name style); with Telegram
+     * Premium it is also set as your real name and profile color, which every Telegram app shows.
+     */
+    public static void setProfileColor(int account, int colorId, Utilities.Callback<String> onDone) {
+        prefs().edit().putInt(KEY_COLOR, colorId).apply();
+        KxStyle.version++;
+        if (UserConfig.getInstance(account).isPremium()) {
+            for (int i = 0; i < 2; i++) {
+                final TL_account.updateColor req = new TL_account.updateColor();
+                req.for_profile = i == 1;
+                if (colorId >= 0) {
+                    final TLRPC.TL_peerColor color = new TLRPC.TL_peerColor();
+                    color.flags |= 1;
+                    color.color = colorId;
+                    req.color = color;
+                    req.flags |= 4;
+                }
+                ConnectionsManager.getInstance(account).sendRequest(req, null);
+            }
+        }
+        writeBio(account, onDone);
+    }
+
     /** Turns sharing on or off and writes the bio. onDone gets null on success or an error text. */
     public static void setSharing(int account, boolean share, int gradient, Utilities.Callback<String> onDone) {
         prefs().edit().putBoolean(KEY_SHARE, share).putInt(KEY_GRADIENT, gradient).apply();
@@ -185,7 +342,7 @@ public final class KxPublicStyle {
 
     /** Once per app start: puts the hidden style back if the bio was edited elsewhere (another app or device). */
     public static void ensureOnStart(int account) {
-        if (checkedThisSession || !isSharing() || !UserConfig.getInstance(account).isClientActivated()) {
+        if (checkedThisSession || !isSharing() && ownColor() < 0 && ownFrame() == 0 && ownBanner() == 0 || !UserConfig.getInstance(account).isClientActivated()) {
             return;
         }
         checkedThisSession = true;

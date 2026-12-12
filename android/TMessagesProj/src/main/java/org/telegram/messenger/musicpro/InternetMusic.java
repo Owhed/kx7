@@ -21,13 +21,18 @@ import java.util.concurrent.Executors;
  * Music search on the open internet, from sources that allow it:
  *  - Audius (open music platform; any track can be streamed through its public API,
  *    and downloaded only when its artist allowed downloads);
- *  - Internet Archive (public-domain and Creative Commons recordings, free to download).
+ *  - Internet Archive (public-domain and Creative Commons recordings, free to download);
+ *  - ccMixter (Creative Commons music, free to download);
+ *  - Apple Music catalogue through the public iTunes Search API: 30-second previews only,
+ *    with a link to the full track in Apple Music.
  * Sites that host music without the rights holders' permission are deliberately not used.
  */
 public final class InternetMusic {
 
     public static final int SOURCE_AUDIUS = 1;
     public static final int SOURCE_ARCHIVE = 2;
+    public static final int SOURCE_CCMIXTER = 3;
+    public static final int SOURCE_ITUNES = 4;
 
     private static final String APP_NAME = "kx7";
     private static final String AUDIUS_API = "https://api.audius.co/v1";
@@ -43,16 +48,34 @@ public final class InternetMusic {
         /** Known up front for Audius; resolved on first use for the Internet Archive. */
         public String audioUrl;
         public String license;
+        /** True when only a short preview can be played (the full track lives in the service). */
+        public boolean previewOnly;
+        /** The track's page in its service, opened by the "open" button. */
+        public String pageUrl;
 
         public String statsKey() {
             if (!TextUtils.isEmpty(artist) && !TextUtils.isEmpty(title)) {
                 return MusicStats.trackKey(artist, title);
             }
-            return (source == SOURCE_AUDIUS ? "audius:" : "archive:") + id;
+            return sourceKey(source) + ":" + id;
         }
 
         public String sourceName() {
-            return source == SOURCE_AUDIUS ? "Audius" : "Internet Archive";
+            switch (source) {
+                case SOURCE_AUDIUS: return "Audius";
+                case SOURCE_CCMIXTER: return "ccMixter";
+                case SOURCE_ITUNES: return "Apple Music";
+                default: return "Internet Archive";
+            }
+        }
+    }
+
+    private static String sourceKey(int source) {
+        switch (source) {
+            case SOURCE_AUDIUS: return "audius";
+            case SOURCE_CCMIXTER: return "ccmixter";
+            case SOURCE_ITUNES: return "itunes";
+            default: return "archive";
         }
     }
 
@@ -61,26 +84,64 @@ public final class InternetMusic {
     private InternetMusic() {
     }
 
-    /** Searches both sources; Audius results first. Calls back on the UI thread with null on network error. */
+    private interface Searcher {
+        ArrayList<Track> run(String query) throws Exception;
+    }
+
+    /**
+     * Searches all sources at once: full downloadable tracks first (Audius, ccMixter, Internet Archive),
+     * then Apple Music previews. Calls back on the UI thread with null when no source answered.
+     */
     public static void search(String query, Utilities.Callback<ArrayList<Track>> onResult) {
-        executor.execute(() -> {
+        new Thread(() -> {
+            final Searcher[] searchers = {
+                    InternetMusic::searchAudius,
+                    InternetMusic::searchCcMixter,
+                    InternetMusic::searchArchive,
+                    InternetMusic::searchItunes,
+            };
+            @SuppressWarnings("unchecked")
+            final ArrayList<Track>[] parts = new ArrayList[searchers.length];
+            final Thread[] threads = new Thread[searchers.length];
+            for (int i = 0; i < searchers.length; i++) {
+                final int k = i;
+                threads[i] = new Thread(() -> {
+                    try {
+                        parts[k] = searchers[k].run(query);
+                    } catch (Exception e) {
+                        FileLog.e(e);
+                    }
+                });
+                threads[i].start();
+            }
             final ArrayList<Track> result = new ArrayList<>();
             boolean anyOk = false;
-            try {
-                result.addAll(searchAudius(query));
-                anyOk = true;
-            } catch (Exception e) {
-                FileLog.e(e);
-            }
-            try {
-                result.addAll(searchArchive(query));
-                anyOk = true;
-            } catch (Exception e) {
-                FileLog.e(e);
+            for (int i = 0; i < searchers.length; i++) {
+                try {
+                    threads[i].join(30000);
+                } catch (InterruptedException ignore) {
+                }
+                if (parts[i] != null) {
+                    anyOk = true;
+                    result.addAll(parts[i]);
+                }
             }
             final ArrayList<Track> finalResult = anyOk ? result : null;
             AndroidUtilities.runOnUIThread(() -> onResult.run(finalResult));
-        });
+        }, "kx7-music-search").start();
+    }
+
+    /** Web search pages of big streaming services, for the "find in…" buttons. Opening them streams nothing here. */
+    public static String[][] externalSearchLinks(String query) {
+        final String q = Uri.encode(query);
+        return new String[][]{
+                {"Spotify", "https://open.spotify.com/search/" + q},
+                {"Яндекс Музыка", "https://music.yandex.ru/search?text=" + q},
+                {"YouTube Music", "https://music.youtube.com/search?q=" + q},
+                {"VK Музыка", "https://vk.com/audio?q=" + q},
+                {"Apple Music", "https://music.apple.com/search?term=" + q},
+                {"SoundCloud", "https://soundcloud.com/search/sounds?q=" + q},
+        };
     }
 
     /** Makes sure {@link Track#audioUrl} is set. Calls back on the UI thread with false on failure. */
@@ -141,6 +202,71 @@ public final class InternetMusic {
                 t.artworkUrl = art.optString("150x150", null);
             }
             t.audioUrl = AUDIUS_API + "/tracks/" + Uri.encode(t.id) + "/stream?app_name=" + APP_NAME;
+            result.add(t);
+        }
+        return result;
+    }
+
+    private static ArrayList<Track> searchCcMixter(String query) throws Exception {
+        final ArrayList<Track> result = new ArrayList<>();
+        final JSONArray data = new JSONArray(get("https://ccmixter.org/api/query?f=json&search_type=any&limit=20&search=" + Uri.encode(query)));
+        for (int i = 0; i < data.length(); i++) {
+            final JSONObject o = data.getJSONObject(i);
+            final JSONArray files = o.optJSONArray("files");
+            String audio = null;
+            int duration = 0;
+            if (files != null) {
+                for (int j = 0; j < files.length() && audio == null; j++) {
+                    final JSONObject f = files.getJSONObject(j);
+                    final JSONObject info = f.optJSONObject("file_format_info");
+                    if (info != null && "audio/mpeg".equals(info.optString("mime_type")) && !TextUtils.isEmpty(f.optString("download_url"))) {
+                        audio = f.optString("download_url");
+                        duration = parseLength(info.optString("ps"));
+                    }
+                }
+            }
+            if (audio == null) {
+                continue;
+            }
+            final Track t = new Track();
+            t.source = SOURCE_CCMIXTER;
+            t.id = String.valueOf(o.optLong("upload_id"));
+            t.title = o.optString("upload_name");
+            t.artist = o.optString("user_real_name", o.optString("user_name"));
+            t.license = o.optString("license_name");
+            t.durationSec = duration;
+            t.audioUrl = audio;
+            t.downloadable = true;
+            t.pageUrl = o.optString("file_page_url", null);
+            result.add(t);
+        }
+        return result;
+    }
+
+    private static ArrayList<Track> searchItunes(String query) throws Exception {
+        final ArrayList<Track> result = new ArrayList<>();
+        final JSONObject json = new JSONObject(get("https://itunes.apple.com/search?media=music&entity=song&limit=20&term=" + Uri.encode(query)));
+        final JSONArray data = json.optJSONArray("results");
+        if (data == null) {
+            return result;
+        }
+        for (int i = 0; i < data.length(); i++) {
+            final JSONObject o = data.getJSONObject(i);
+            final String preview = o.optString("previewUrl", "");
+            if (TextUtils.isEmpty(preview)) {
+                continue;
+            }
+            final Track t = new Track();
+            t.source = SOURCE_ITUNES;
+            t.id = String.valueOf(o.optLong("trackId"));
+            t.title = o.optString("trackName");
+            t.artist = o.optString("artistName");
+            t.durationSec = (int) (o.optLong("trackTimeMillis") / 1000);
+            t.artworkUrl = o.optString("artworkUrl100", null);
+            t.audioUrl = preview;
+            t.previewOnly = true;
+            t.downloadable = false;
+            t.pageUrl = o.optString("trackViewUrl", null);
             result.add(t);
         }
         return result;

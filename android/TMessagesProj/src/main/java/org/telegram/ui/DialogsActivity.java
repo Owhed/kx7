@@ -762,10 +762,56 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private Drawable logoDrawable;
     private int kxTitleVersion = -1;
 
+    /** kx7: Discord's column starts under the search field, which moves up as the header collapses. */
+    private int kxRailTop() {
+        // Starts where the chats start: right under the header (with the player bar, if any), or lower while the
+        // search field and the friends row are pulled out above the first chat. Measured in window coordinates,
+        // since the list and the column sit in different parents.
+        if (kxServerRail == null || actionBar == null) {
+            return 0;
+        }
+        final int[] loc = new int[2];
+        kxServerRail.getLocationInWindow(loc);
+        final int railY = loc[1];
+        actionBar.getLocationInWindow(loc);
+        int top = loc[1] + actionBar.getHeight() - railY;
+        if (fragmentContextView != null && fragmentContextView.getVisibility() == View.VISIBLE && fragmentContextView.getHeight() > 0) {
+            fragmentContextView.getLocationInWindow(loc);
+            top = Math.max(top, loc[1] + fragmentContextView.getHeight() - railY);
+        }
+        if (fragmentSearchField != null && fragmentSearchField.getVisibility() == View.VISIBLE && fragmentSearchField.getAlpha() > 0.5f && fragmentSearchField.getHeight() > 0) {
+            // the search field sits over the list's top padding: the column starts under it
+            fragmentSearchField.getLocationInWindow(loc);
+            top = Math.max(top, loc[1] + fragmentSearchField.getHeight() - railY);
+        }
+        if (viewPages != null && viewPages[0] != null && viewPages[0].listView != null && viewPages[0].listView.getChildCount() > 0) {
+            final RecyclerListView list = viewPages[0].listView;
+            int minChild = Integer.MAX_VALUE;
+            for (int i = 0; i < list.getChildCount(); i++) {
+                final View child = list.getChildAt(i);
+                if (child.getVisibility() == View.VISIBLE && child.getHeight() > 0) {
+                    minChild = Math.min(minChild, (int) (child.getTop() + child.getTranslationY()));
+                }
+            }
+            if (minChild != Integer.MAX_VALUE) {
+                list.getLocationInWindow(loc);
+                top = Math.max(top, loc[1] + minChild - railY);
+            }
+        }
+        return top;
+    }
+    private org.telegram.ui.MusicPro.KxServerRail kxServerRail; // kx7: Discord's column of groups and channels
+
     /** kx7: the chat list title, a logo or the user's text (KxStyle). The ImageSpan keeps the app name for accessibility. */
     private void kxApplyTitle(Context context) {
         kxTitleVersion = org.telegram.messenger.musicpro.KxStyle.version;
-        logoDrawable = org.telegram.messenger.musicpro.KxStyle.createTitleDrawable(context);
+        // kx7: Discord's "Messages" title over the personal chats (unless a title of your own is chosen)
+        final boolean kxMessagesTitle = folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect
+                && org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled()
+                && org.telegram.messenger.musicpro.KxStyle.titleMode() == org.telegram.messenger.musicpro.KxStyle.TITLE_LOGO_KX7;
+        logoDrawable = kxMessagesTitle
+                ? new org.telegram.messenger.musicpro.KxStyle.TitleTextDrawable(org.telegram.messenger.musicpro.MusicProText.t("Messages", "Сообщения"), null)
+                : org.telegram.messenger.musicpro.KxStyle.createTitleDrawable(context);
         logoDrawable.setBounds(0, dp(2), logoDrawable.getIntrinsicWidth(), dp(2) + logoDrawable.getIntrinsicHeight());
         // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
         // theme hook only recolors when the color differs from the last one applied
@@ -1166,7 +1212,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     int contentHeightSpec = View.MeasureSpec.makeMeasureSpec(Math.max(dp(10), h + dp(2) - actionBar.getMeasuredHeight()), View.MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
                 } else if (child instanceof ViewPage) {
-                    int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize, View.MeasureSpec.EXACTLY);
+                    int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize - (kxServerRail != null ? dp(org.telegram.ui.MusicPro.KxServerRail.WIDTH_DP) : 0), View.MeasureSpec.EXACTLY);
                     int h = heightSize + dp(2);
                     if (rightSlidingDialogContainer.hasFragment()) {
                         if (canShowFilterTabsView) {
@@ -1795,6 +1841,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         @Override
         protected void dispatchDraw(Canvas canvas) {
             canvas.save();
+            if (kxHeaderPinned() && viewPages != null && viewPages[0] != null && this == viewPages[0].listView) {
+                // kx7: the header stays put, so the rows that scrolled up end under the search field
+                canvas.clipRect(0, getPaddingTop(), getMeasuredWidth(), getMeasuredHeight());
+            }
             if (rightFragmentOpenedProgress > 0) {
                 canvas.clipRect(0, 0, AndroidUtilities.lerp(getMeasuredWidth(), dp(RightSlidingDialogContainer.getRightPaddingSize()), rightFragmentOpenedProgress), getMeasuredHeight());
                 paint.setColor(getThemedColor(Theme.key_chats_pinnedOverlay));
@@ -3995,9 +4045,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         viewPages = new ViewPage[pagesCount];
         for (int a = 0; a < pagesCount; a++) {
             final ViewPage viewPage = new ViewPage(context);
-            contentView.addView(viewPage, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            // kx7: with Discord's column the pages start right of it
+            final boolean kxRail = pagesCount == 2 && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect
+                    && org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled();
+            contentView.addView(viewPage, kxRail
+                    ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, org.telegram.ui.MusicPro.KxServerRail.WIDTH_DP, 0, 0, 0)
+                    : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             viewPage.dialogsType = initialDialogsType;
             viewPages[a] = viewPage;
+            if (a == 0 && kxRail) {
+                kxServerRail = new org.telegram.ui.MusicPro.KxServerRail(context, this,
+                        this::kxRailTop,
+                        () -> scrollToTop(true, true));
+                contentView.addView(kxServerRail, LayoutHelper.createFrame(org.telegram.ui.MusicPro.KxServerRail.WIDTH_DP, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP));
+            }
 
             viewPage.progressView = new FlickerLoadingView(context);
             viewPage.progressView.setViewType(FlickerLoadingView.DIALOG_CELL_TYPE);
@@ -5612,7 +5673,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         viewPage.listView.setOverScrollMode(storiesOverscroll != 0 ? RecyclerView.OVER_SCROLL_NEVER : RecyclerView.OVER_SCROLL_ALWAYS);
         fragmentView.invalidate();
         if (storiesOverscroll > dp(90) && !storiesOverscrollCalled) {
-            if (dialogStoriesCell.openOverscrollSelectedStory()) {
+            if (dialogStoriesCell.kxSwitchToStoriesOnPull()) {
+                storiesOverscrollCalled = true; // kx7: the first pull shows the stories in place of the friends row
+            } else if (dialogStoriesCell.openOverscrollSelectedStory()) {
                 storiesOverscrollCalled = true;
                 getOrCreateStoryViewer().doOnAnimationReady(() -> {
                     fragmentView.dispatchTouchEvent(AndroidUtilities.emptyMotionEvent());
@@ -6724,6 +6787,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (actionBar != null && actionBar.isSearchFieldVisible()) {
             actionBar.closeSearchField();
             searchIsShowed = false;
+            if (kxServerRail != null) {
+                kxServerRail.setVisibility(View.VISIBLE); // kx7
+            }
             updateFilterTabs(true, true);
         }
     }
@@ -7499,6 +7565,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             searchAnimator = null;
         }
         searchIsShowed = show;
+        if (kxServerRail != null) {
+            kxServerRail.setVisibility(show ? View.GONE : View.VISIBLE); // kx7: no column over the search
+        }
         glassEngine.invalidate();
         if (!show) {
             updateFilterTabs(false, animated);
@@ -8925,7 +8994,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     public boolean hasHiddenArchive() {
-        return !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && communityId == 0 && folderId == 0 && getMessagesController().hasHiddenArchive();
+        // kx7: with Discord's column the archive is a button there, so a pull at the top shows the stories
+        return kxServerRail == null && !onlySelect && initialDialogsType == DIALOGS_TYPE_DEFAULT && communityId == 0 && folderId == 0 && getMessagesController().hasHiddenArchive();
     }
 
     private boolean waitingForDialogsAnimationEnd(ViewPage viewPage) {
@@ -8946,7 +9016,17 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }, 300);
     }
 
+    /** kx7: with Discord's layout the header never folds: the chats scroll under it. */
+    private boolean kxHeaderPinned() {
+        return kxServerRail != null && kxServerRail.getVisibility() == View.VISIBLE && !searching
+                && (actionBar == null || !actionBar.isActionModeShowed())
+                && (rightSlidingDialogContainer == null || !rightSlidingDialogContainer.hasFragment());
+    }
+
     private void setScrollY(float value) {
+        if (kxHeaderPinned()) {
+            value = 0;
+        }
         if (viewPages != null) {
             int glowOffset = viewPages[0].listView.getPaddingTop() + (int) value;
             for (int a = 0; a < viewPages.length; a++) {
@@ -11194,6 +11274,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (folderId == 0 && isAllChatsUnreadOnlyList()) {
                 return messagesController.dialogsUnreadOnly;
             }
+            if (kxServerRail != null && folderId == 0) {
+                // kx7: groups and channels are in Discord's column; the list keeps personal chats
+                return org.telegram.messenger.musicpro.KxDiscord.personalOnly(messagesController.getDialogs(folderId));
+            }
             return messagesController.getDialogs(folderId);
         } else if (dialogsType == DIALOGS_TYPE_WIDGET || dialogsType == DIALOGS_TYPE_IMPORT_HISTORY) {
             return messagesController.dialogsServerOnly;
@@ -12695,8 +12779,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else if (isArchive()) {
             newVisibility = !getStoriesController().getHiddenList().isEmpty();
         } else {
-            newVisibility = !onlySelfStories && getStoriesController().hasStories();
-            onlySelfStories = getStoriesController().hasOnlySelfStories();
+            // kx7: with Discord's column the row is always there, with the people you chat with instead of stories
+            newVisibility = kxServerRail != null || !onlySelfStories && getStoriesController().hasStories();
+            onlySelfStories = kxServerRail == null && getStoriesController().hasOnlySelfStories();
+            if (kxServerRail != null) {
+                dialogStoriesCell.kxEnableFriends(this);
+            }
         }
 
         hasOnlySlefStories = onlySelfStories;
@@ -12753,7 +12841,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         animateToHasStories = newVisibility;
 
-        if (newVisibility) {
+        if (newVisibility && kxServerRail == null) { // kx7: the pinned header starts open
             dialogStoriesCell.setProgressToCollapse(1f, false);
         }
         if (animated && !isInPreviewMode()) {

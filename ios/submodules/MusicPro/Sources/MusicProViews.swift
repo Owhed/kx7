@@ -304,6 +304,7 @@ struct MusicStatsView: View {
 }
 
 struct MusicProSettingsView: View {
+    let owner: Int64
     let openStats: () -> Void
     let openInternetMusic: () -> Void
     let openHiddenSettings: () -> Void
@@ -317,6 +318,11 @@ struct MusicProSettingsView: View {
     @State private var styleResult: String?
     @State private var sleepLeft = MusicSleepTimer.shared.minutesLeft
     @State private var showSleepPicker = false
+    @State private var discordResult: String?
+    @State private var profileColor = KxPublicStyle.ownColor
+    @State private var colorResult: String?
+    @State private var decorFrame = KxPublicStyle.ownFrame
+    @State private var decorBanner = KxPublicStyle.ownBanner
 
     private func saveStyle() {
         guard let update = MusicProHooks.updatePublicStyle else {
@@ -326,7 +332,7 @@ struct MusicProSettingsView: View {
         update { error in
             DispatchQueue.main.async {
                 self.styleSaving = false
-                self.styleResult = error ?? (self.sharing ? mpText("Saved", "Сохранено") : mpText("Removed", "Убрано"))
+                self.styleResult = error ?? mpText("Saved", "Сохранено")
             }
         }
     }
@@ -334,6 +340,71 @@ struct MusicProSettingsView: View {
     var body: some View {
         NavigationView {
             List {
+                Section(header: Text(mpText("Discord style", "Стиль Discord")), footer: Text(mpText(
+                    "On by default: a dark gray theme, messages as a list with names instead of bubbles, the blurple accent. Another look: Settings > Appearance.",
+                    "Включено по умолчанию: тёмно-серая тема, сообщения списком с именами вместо пузырей, фирменный сине-фиолетовый цвет. Другой вид: Настройки → Оформление."))) {
+                    Button(mpText("Discord look again", "Снова включить вид Discord")) {
+                        MusicProHooks.applyDiscordStyle?({ error in
+                            DispatchQueue.main.async {
+                                self.discordResult = error ?? mpText("Done", "Готово")
+                            }
+                        })
+                    }
+                    if let result = self.discordResult {
+                        Text(result).font(.footnote).foregroundColor(.secondary)
+                    }
+                }
+                Section(header: Text(mpText("Name and profile color", "Цвет имени и профиля")), footer: Text(mpText(
+                    "Any of Telegram's colors, with or without Premium: everybody with kx7 sees it (it is saved in your bio as invisible characters). With Premium it is also set as your real Telegram color.",
+                    "Любой цвет Telegram, с Premium и без: его видят все, у кого kx7 (он хранится в описании профиля невидимыми символами). С Premium он ставится и как настоящий цвет Telegram."))) {
+                    Picker(mpText("Color", "Цвет"), selection: Binding(get: { self.profileColor }, set: { value in
+                        self.profileColor = value
+                        MusicProHooks.setProfileColor?(value, { error in
+                            DispatchQueue.main.async {
+                                self.colorResult = error ?? mpText("Saved", "Сохранено")
+                            }
+                        })
+                    })) {
+                        ForEach(-1 ..< KxPublicStyle.basicColorNames.count, id: \.self) { id in
+                            Text(KxPublicStyle.colorName(id)).tag(id)
+                        }
+                    }
+                    if let result = self.colorResult {
+                        Text(result).font(.footnote).foregroundColor(.secondary)
+                    }
+                }
+                Section(header: Text(mpText("Profile decorations", "Оформление профиля")), footer: Text(mpText(
+                    "Like Discord's avatar decorations and profile themes. Everybody with kx7 (iPhone or Android) sees the frame around your avatar and the background of your profile. It is saved in your bio as invisible characters, without Premium.",
+                    "Как украшения аватарки и темы профиля в Discord. Все, у кого kx7 (iPhone или Android), видят рамку вокруг вашей аватарки и фон вашего профиля. Хранится в описании профиля невидимыми символами, Premium не нужен."))) {
+                    Picker(mpText("Avatar frame", "Рамка аватарки"), selection: Binding(get: { self.decorFrame }, set: { value in
+                        self.decorFrame = value
+                        KxPublicStyle.ownFrame = value
+                        self.saveStyle()
+                    })) {
+                        ForEach(0 ..< KxDecor.frames.count, id: \.self) { id in
+                            Text(KxDecor.frameName(id)).tag(id)
+                        }
+                    }
+                    Picker(mpText("Profile background", "Фон профиля"), selection: Binding(get: { self.decorBanner }, set: { value in
+                        self.decorBanner = value
+                        KxPublicStyle.ownBanner = value
+                        self.saveStyle()
+                    })) {
+                        ForEach(0 ..< KxDecor.banners.count, id: \.self) { id in
+                            Text(KxDecor.bannerName(id)).tag(id)
+                        }
+                    }
+                    if self.styleSaving {
+                        ProgressView()
+                    } else if let result = self.styleResult {
+                        Text(result).font(.footnote).foregroundColor(.secondary)
+                    }
+                }
+                Section(header: Text(mpText("Chat partners", "Собеседники"))) {
+                    NavigationLink(destination: KxPresencePeopleView(owner: self.owner)) {
+                        Text(mpText("When they were here", "Когда заходили"))
+                    }
+                }
                 Section(header: Text(mpText("Seen by other kx7 users", "Видят другие пользователи kx7")), footer: Text(mpText(
                     "Your name is drawn with this gradient in the chat header for everyone who uses kx7 (iPhone or Android). There is no kx7 server, so the style is saved in your profile bio as a few invisible characters; other apps show the bio as usual.",
                     "Ваше имя рисуется этим градиентом в шапке чата у всех, кто пользуется kx7 (iPhone или Android). Своего сервера у kx7 нет, поэтому стиль записывается в описание профиля несколькими невидимыми символами. Другие приложения показывают описание как обычно."))) {
@@ -457,6 +528,7 @@ public enum MusicProScreens {
     public static func settings(owner: Int64, openHiddenSettings: @escaping () -> Void, openAppIcon: @escaping () -> Void) -> UIViewController {
         weak var weakHost: UIViewController?
         let view = MusicProSettingsView(
+            owner: owner,
             openStats: {
                 weakHost?.present(MusicProScreens.musicStats(owner: owner), animated: true)
             },

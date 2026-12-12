@@ -12,9 +12,13 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.musicpro.KxDecor;
+import org.telegram.messenger.musicpro.KxDiscord;
 import org.telegram.messenger.musicpro.KxPublicStyle;
 import org.telegram.messenger.musicpro.KxStyle;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -30,6 +34,7 @@ import org.telegram.ui.ThemeActivity;
 import org.telegram.ui.ThemePreviewActivity;
 import org.telegram.ui.WallpapersListActivity;
 
+import java.io.File;
 import java.util.ArrayList;
 
 /**
@@ -47,6 +52,12 @@ public class KxCustomizeActivity extends UniversalFragment {
     private static final int ID_MORE_APPEARANCE = 6;
     private static final int ID_PUBLIC_SHARE = 7;
     private static final int ID_PUBLIC_GRADIENT = 8;
+    private static final int ID_DISCORD_THEME = 9;
+    private static final int ID_DISCORD_FLAT = 10;
+    private static final int ID_DISCORD_LAYOUT = 11;
+    private static final int ID_PROFILE_COLOR = 12;
+    private static final int ID_FRAME = 13;
+    private static final int ID_BANNER = 14;
     private static final int ID_WALLPAPER_BASE = 100;
 
     private boolean publicBusy;
@@ -123,6 +134,14 @@ public class KxCustomizeActivity extends UniversalFragment {
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         final int mode = KxStyle.titleMode();
 
+        items.add(UItem.asHeader(t("Discord style", "Стиль Discord")));
+        items.add(UItem.asCheck(ID_DISCORD_LAYOUT, t("Channels and groups in a column", "Каналы и группы в колонке слева")).setChecked(KxDiscord.isLayoutEnabled()));
+        items.add(UItem.asCheck(ID_DISCORD_FLAT, t("Messages without bubbles", "Сообщения без пузырей")).setChecked(SharedConfig.compactMode));
+        items.add(UItem.asButton(ID_DISCORD_THEME, R.drawable.msg_theme, t("Discord theme again", "Снова поставить тему Discord")));
+        items.add(UItem.asShadow(t(
+                "On by default: the dark Discord theme, messages as a list with names instead of bubbles, and the home screen like Discord's: groups and channels as round icons on the left, personal chats on the right. The column change shows after the app restarts. Another theme: Themes, font size, night mode below.",
+                "Включено по умолчанию: тёмная тема Discord, сообщения списком с именами вместо пузырей и главный экран как в Discord — группы и каналы круглыми иконками слева, личные чаты справа. Колонка меняется после перезапуска приложения. Другая тема: «Темы, размер шрифта, ночной режим» ниже.")));
+
         items.add(UItem.asHeader(t("Chat list title", "Заголовок списка чатов")));
         items.add(UItem.asButton(ID_TITLE_MODE, R.drawable.msg_edit, t("Show", "Показывать"), titleModeName(mode)));
         if (mode == KxStyle.TITLE_TEXT) {
@@ -132,6 +151,33 @@ public class KxCustomizeActivity extends UniversalFragment {
         items.add(UItem.asShadow(t(
                 "Like Nitro display name styles: put your own text with a gradient at the top of the chat list. Only you see it.",
                 "Как стили ника в Nitro: свой текст с градиентом вверху списка чатов. Видите только вы.")));
+
+        items.add(UItem.asHeader(t("Profile color", "Цвет профиля")));
+        final int profileColor = KxPublicStyle.ownColor();
+        final MessagesController.PeerColor chosen = profileColor >= 0 && getMessagesController().peerColors != null ? getMessagesController().peerColors.getColor(profileColor) : null;
+        final Drawable colorIcon = chosen != null
+                ? swatch(new int[]{chosen.getColor1(), chosen.getColor2(Theme.isCurrentThemeDark()) != 0 ? chosen.getColor2(Theme.isCurrentThemeDark()) : chosen.getColor1()})
+                : getContext().getResources().getDrawable(R.drawable.msg_colors);
+        final UItem colorItem = UItem.asButton(ID_PROFILE_COLOR, colorIcon, t("Name and profile color", "Цвет имени и профиля"));
+        colorItem.textValue = profileColor < 0 ? t("Telegram's", "Как в Telegram") : t("Color ", "Цвет ") + (profileColor + 1);
+        items.add(colorItem);
+        items.add(UItem.asShadow(getUserConfig().isPremium()
+                ? t("Any color from Telegram's palette. You have Premium, so it is also set as your real color that every Telegram app shows.",
+                    "Любой цвет из палитры Telegram. У вас есть Premium, поэтому он ставится и как настоящий цвет, который видят во всех приложениях Telegram.")
+                : t("Any color from Telegram's palette, without Premium: you and everybody with kx7 see it on your name and profile (it is saved in your bio as invisible characters). Other apps keep showing Telegram's color.",
+                    "Любой цвет из палитры Telegram, без Premium: его видите вы и все, у кого kx7, — на вашем имени и в профиле (он хранится в описании профиля невидимыми символами). Другие приложения показывают обычный цвет Telegram.")));
+
+        items.add(UItem.asHeader(t("Profile decorations", "Оформление профиля")));
+        final UItem frameItem = UItem.asButton(ID_FRAME, decorIcon(KxDecor.FRAMES[Math.max(1, KxPublicStyle.ownFrame())]), t("Avatar frame", "Рамка аватарки"));
+        frameItem.textValue = KxDecor.frameName(KxPublicStyle.ownFrame());
+        items.add(frameItem);
+        final int ownBanner = KxPublicStyle.ownBanner();
+        final UItem bannerItem = UItem.asButton(ID_BANNER, ownBanner > 0 ? swatch(new int[]{KxDecor.BANNERS[ownBanner][0], KxDecor.BANNERS[ownBanner][1]}) : getContext().getResources().getDrawable(R.drawable.msg_colors), t("Profile background", "Фон профиля"));
+        bannerItem.textValue = KxDecor.bannerName(ownBanner);
+        items.add(bannerItem);
+        items.add(UItem.asShadow(t(
+                "Like Discord's avatar decorations and profile themes. Everybody with kx7 (Android or iPhone) sees the frame around your avatar in chats, the chat list and your profile, and the background of your profile. It is saved in your bio as invisible characters, without Premium.",
+                "Как украшения аватарки и темы профиля в Discord. Все, у кого kx7 (Android или iPhone), видят рамку вокруг вашей аватарки в чатах, в списке чатов и в профиле, а также фон вашего профиля. Хранится в описании профиля невидимыми символами, Premium не нужен.")));
 
         items.add(UItem.asHeader(t("Seen by other kx7 users", "Видят другие пользователи kx7")));
         items.add(UItem.asCheck(ID_PUBLIC_SHARE, t("Gradient name for kx7 users", "Градиентный ник для пользователей kx7")).setChecked(KxPublicStyle.isSharing()));
@@ -239,6 +285,99 @@ public class KxCustomizeActivity extends UniversalFragment {
         });
     }
 
+    private void showProfileColorPicker() {
+        final MessagesController.PeerColors palette = getMessagesController().peerColors;
+        final ArrayList<Integer> ids = new ArrayList<>();
+        final ArrayList<CharSequence> labels = new ArrayList<>();
+        ids.add(-1);
+        labels.add(t("As in Telegram (none)", "Как в Telegram (без цвета)"));
+        if (palette != null) {
+            for (MessagesController.PeerColor color : palette.colors) {
+                if (color == null || color.hidden) {
+                    continue;
+                }
+                final android.text.SpannableStringBuilder label = new android.text.SpannableStringBuilder("●●●  " + t("Color ", "Цвет ") + (color.id + 1));
+                final boolean dark = Theme.isCurrentThemeDark();
+                final int c1 = color.getColor1(), c2 = color.getColor2(dark) != 0 ? color.getColor2(dark) : c1, c3 = color.getColor3(dark) != 0 ? color.getColor3(dark) : c2;
+                label.setSpan(new android.text.style.ForegroundColorSpan(c1), 0, 1, 0);
+                label.setSpan(new android.text.style.ForegroundColorSpan(c2), 1, 2, 0);
+                label.setSpan(new android.text.style.ForegroundColorSpan(c3), 2, 3, 0);
+                ids.add(color.id);
+                labels.add(label);
+            }
+        } else {
+            for (int i = 0; i < 7; i++) {
+                ids.add(i);
+                labels.add(t("Color ", "Цвет ") + (i + 1));
+            }
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+        builder.setTitle(t("Name and profile color", "Цвет имени и профиля"));
+        builder.setItems(labels.toArray(new CharSequence[0]), (dialog, which) -> {
+            publicBusy = true;
+            listView.adapter.update(true);
+            KxPublicStyle.setProfileColor(currentAccount, ids.get(which), error -> {
+                publicBusy = false;
+                if (fragmentView == null) {
+                    return;
+                }
+                if (error != null) {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.error, error).show();
+                } else {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Color saved", "Цвет сохранён")).show();
+                }
+                listView.adapter.update(true);
+            });
+        });
+        showDialog(builder.create());
+    }
+
+    /** A round icon with the frame's colors, for the list and the picker. */
+    private android.graphics.drawable.Drawable decorIcon(int[] colors) {
+        final android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors);
+        d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        d.setSize(dp(24), dp(24));
+        d.setStroke(dp(3), colors[0]);
+        return d;
+    }
+
+    private void showDecorPicker(boolean frames) {
+        final int count = frames ? KxDecor.FRAMES.length : KxDecor.BANNERS.length;
+        final CharSequence[] labels = new CharSequence[count];
+        for (int i = 0; i < count; i++) {
+            final String name = frames ? KxDecor.frameName(i) : KxDecor.bannerName(i);
+            final int[] c = frames ? KxDecor.FRAMES[i] : KxDecor.BANNERS[i];
+            if (c == null) {
+                labels[i] = name;
+                continue;
+            }
+            final android.text.SpannableStringBuilder label = new android.text.SpannableStringBuilder("●●●  " + name);
+            for (int k = 0; k < 3; k++) {
+                label.setSpan(new android.text.style.ForegroundColorSpan(c[Math.min(k, c.length - 1)]), k, k + 1, 0);
+            }
+            labels[i] = label;
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+        builder.setTitle(frames ? t("Avatar frame", "Рамка аватарки") : t("Profile background", "Фон профиля"));
+        builder.setItems(labels, (dialog, which) -> {
+            publicBusy = true;
+            listView.adapter.update(true);
+            KxPublicStyle.setDecor(currentAccount, frames ? which : -1, frames ? -1 : which, error -> {
+                publicBusy = false;
+                if (fragmentView == null) {
+                    return;
+                }
+                if (error != null) {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.error, error).show();
+                } else {
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Saved: kx7 users see it now", "Сохранено: пользователи kx7 уже видят")).show();
+                }
+                listView.adapter.update(true);
+            });
+        });
+        showDialog(builder.create());
+    }
+
     private void showPublicGradientPicker() {
         final CharSequence[] labels = new CharSequence[KxStyle.GRADIENT_NAMES.length - 1];
         for (int i = 1; i < KxStyle.GRADIENT_NAMES.length; i++) {
@@ -265,8 +404,57 @@ public class KxCustomizeActivity extends UniversalFragment {
         showDialog(builder.create());
     }
 
+    private void setFlatMessages(boolean flat) {
+        if (SharedConfig.compactMode != flat) {
+            SharedConfig.toggleCompactMode();
+            Theme.applyChatTheme(false, false);
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewWallpapper);
+        }
+    }
+
+    /** The bundled Discord theme, opened in Telegram's theme preview (Apply there), plus flat messages. */
+    private void applyDiscordLook() {
+        try {
+            final File file = KxDiscord.themeFile();
+            setFlatMessages(true);
+            Theme.selectedAutoNightType = Theme.AUTO_NIGHT_TYPE_NONE; // Discord stays dark in the daytime too
+            Theme.saveAutoNightThemeConfig();
+            final Theme.ThemeInfo themeInfo = Theme.applyThemeFile(file, KxDiscord.THEME_NAME, null, true);
+            if (themeInfo != null) {
+                presentFragment(new ThemePreviewActivity(themeInfo));
+            }
+        } catch (Exception e) {
+            FileLog.e(e);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("Could not open the theme", "Не удалось открыть тему")).show();
+        }
+    }
+
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_DISCORD_THEME) {
+            applyDiscordLook();
+            return;
+        }
+        if (item.id == ID_FRAME || item.id == ID_BANNER) {
+            showDecorPicker(item.id == ID_FRAME);
+            return;
+        }
+        if (item.id == ID_PROFILE_COLOR) {
+            if (!publicBusy) {
+                showProfileColorPicker();
+            }
+            return;
+        }
+        if (item.id == ID_DISCORD_LAYOUT) {
+            KxDiscord.setLayoutEnabled(!KxDiscord.isLayoutEnabled());
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_DISCORD_FLAT) {
+            setFlatMessages(!SharedConfig.compactMode);
+            listView.adapter.update(true);
+            return;
+        }
         if (item.id >= ID_WALLPAPER_BASE && item.id < ID_WALLPAPER_BASE + KxStyle.WALLPAPERS.length) {
             final int[] c = KxStyle.WALLPAPERS[item.id - ID_WALLPAPER_BASE];
             final WallpapersListActivity.ColorWallpaper wallpaper = new WallpapersListActivity.ColorWallpaper(Theme.COLOR_BACKGROUND_SLUG, c[0], c[1], c[2], c[3]);

@@ -125,6 +125,24 @@ extension ChatListV2Screen {
         let presentationData = self.presentationData
         // The notice, the player and live locations (CLCN:1519-1617), on every list.
         var panels: [HeaderPanelContainerComponent.Panel] = []
+        if !self.kxFriends.isEmpty && !self.isUnreadOnly {
+            // kx7: Discord's friends row on top; the stories stay folded into the title until the list is pulled down
+            panels.append(HeaderPanelContainerComponent.Panel(
+                key: "kxFriends",
+                orderIndex: -2,
+                component: AnyComponent(KxFriendsPanelComponent(
+                    context: self.context,
+                    theme: presentationData.theme,
+                    friends: self.kxFriends,
+                    openPeer: { [weak self] peer in
+                        guard let self, let navigationController = self.navigationController as? NavigationController else {
+                            return
+                        }
+                        self.context.sharedContext.navigateToChatController(NavigateToChatControllerParams(navigationController: navigationController, context: self.context, chatLocation: .peer(peer)))
+                    }
+                ))
+            ))
+        }
         if let chatListNotice = self.globalControlPanelsContextState?.chatListNotice {
             panels.append(HeaderPanelContainerComponent.Panel(
                 key: "chatListNotice",

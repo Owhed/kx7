@@ -717,7 +717,16 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
                 }
             }
 
-            recyclerListView.setAlpha(1f - Utilities.clamp(collapsedProgress / K, 1f, 0));
+            if (kxFriendsRow != null) {
+                // kx7: the friends row fades out as the header collapses, as the stories did; pulled down, the
+                // stories take its place
+                final float shown = 1f - Utilities.clamp(collapsedProgress / K, 1f, 0);
+                kxFriendsRow.setAlpha(shown * (1f - kxStoriesProgress));
+                kxFriendsRow.setVisibility(collapsedProgress >= K || kxStoriesProgress >= 1f ? View.INVISIBLE : View.VISIBLE);
+                recyclerListView.setAlpha(shown * kxStoriesProgress);
+            } else {
+                recyclerListView.setAlpha(1f - Utilities.clamp(collapsedProgress / K, 1f, 0));
+            }
             overscrollSelectedPosition = -1;
             if (overscrollProgress != 0) {
                 int minPosition = -1;
@@ -940,6 +949,9 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             titleView.setTranslationY(bottomY - barOffset + dp(14) - offset + dp(FAKE_TOP_PADDING) - dp(6) * subtitleOverlayContainer.getTotalVisibility());
             int cellWidth = dp(72);
             lastViewRight += -cellWidth + getAvatarRight(cellWidth, collapsedProgress) + dp(12);
+            if (kxFriendsRow != null && !kxStoriesMode) {
+                lastViewRight = dp(16); // kx7: no story avatars folded into the title with the friends row
+            }
             titleView.setTranslationX(lastViewRight);
             titleView.getDrawable().setRightPadding(lastViewRight - dp(12) + actionBar.menu.getVisibleItemsMeasuredWidthWithAlpha() * progress);
 
@@ -1130,6 +1142,9 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
     private void checkCollapsedProgress() {
         collapsedProgress = 1f - AndroidUtilities.lerp(1f - collapsedProgress1, 1f, 1f - collapsedProgress2);
+        if (kxStoriesMode && collapsedProgress >= 1f) {
+            kxSetStoriesMode(false, false); // kx7: scrolled away, the friends row is back next time
+        }
         checkUi_titleVisibility();
 
         int state = EXPANDED_STATE;
@@ -1346,8 +1361,80 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     }
 
     /** kx7: the title changed in Customization. */
+    private org.telegram.ui.MusicPro.KxFriendsRow kxFriendsRow;
+
+    private boolean kxStoriesMode;
+    private float kxStoriesProgress;
+    private android.animation.ValueAnimator kxStoriesAnimator;
+
+    /**
+     * kx7: pulling the list down past the top swaps the friends row for the stories (true: the pull was used for that,
+     * so it must not open a story too). Once the stories show, the next pull opens one as in Telegram.
+     */
+    public boolean kxSwitchToStoriesOnPull() {
+        if (kxFriendsRow == null || kxStoriesMode) {
+            return false;
+        }
+        if (!storiesController.hasStories()) {
+            return true;
+        }
+        kxSetStoriesMode(true, true);
+        try {
+            performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+        } catch (Exception ignore) {
+        }
+        return true;
+    }
+
+    private void kxSetStoriesMode(boolean stories, boolean animated) {
+        if (kxStoriesMode == stories && (kxStoriesAnimator == null || !animated)) {
+            if (!animated) {
+                kxStoriesProgress = stories ? 1f : 0f;
+            }
+            return;
+        }
+        kxStoriesMode = stories;
+        if (kxStoriesAnimator != null) {
+            kxStoriesAnimator.cancel();
+            kxStoriesAnimator = null;
+        }
+        if (!animated) {
+            kxStoriesProgress = stories ? 1f : 0f;
+            invalidate();
+            return;
+        }
+        kxStoriesAnimator = android.animation.ValueAnimator.ofFloat(kxStoriesProgress, stories ? 1f : 0f);
+        kxStoriesAnimator.setDuration(220);
+        kxStoriesAnimator.addUpdateListener(a -> {
+            kxStoriesProgress = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        kxStoriesAnimator.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(android.animation.Animator animation) {
+                kxStoriesAnimator = null;
+                invalidate();
+            }
+        });
+        kxStoriesAnimator.start();
+    }
+
+    /** kx7: the people you chat with (Discord's friends row) instead of the stories. */
+    public void kxEnableFriends(org.telegram.ui.ActionBar.BaseFragment fragment) {
+        if (kxFriendsRow != null) {
+            return;
+        }
+        kxFriendsRow = new org.telegram.ui.MusicPro.KxFriendsRow(getContext(), fragment);
+        kxRefreshLogo();
+        addView(kxFriendsRow, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 76, Gravity.TOP, 0, FAKE_TOP_PADDING, 0, 0));
+        recyclerListView.setAlpha(0f);
+    }
+
     public void kxRefreshLogo() {
-        telegramLogoView.setImageDrawable(org.telegram.messenger.musicpro.KxStyle.createTitleDrawable(getContext()));
+        // kx7: with the friends row the folded header says "Messages", as the action bar does
+        telegramLogoView.setImageDrawable(kxFriendsRow != null && org.telegram.messenger.musicpro.KxStyle.titleMode() == org.telegram.messenger.musicpro.KxStyle.TITLE_LOGO_KX7
+                ? new org.telegram.messenger.musicpro.KxStyle.TitleTextDrawable(org.telegram.messenger.musicpro.MusicProText.t("Messages", "Сообщения"), null)
+                : org.telegram.messenger.musicpro.KxStyle.createTitleDrawable(getContext()));
         telegramLogoView.setColorFilter(getTextLogoColor(), PorterDuff.Mode.MULTIPLY);
         requestLayout();
     }

@@ -20,6 +20,7 @@ public class NotificationsService extends Service {
         super.onCreate();
         ApplicationLoader.postInitApplication();
         org.telegram.messenger.musicpro.KxKeepAlive.enterForeground(this); // kx7: no Google push, keep the connection
+        AndroidUtilities.runOnUIThread(org.telegram.messenger.musicpro.KxPresenceLog::startAll); // kx7: also after a reboot
     }
 
     @Override

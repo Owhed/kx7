@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import SwiftSignalKit
 import TelegramCore
+import TelegramUIPreferences
 import AccountContext
 import MusicPro
 
@@ -39,9 +40,39 @@ public enum KxAccountBridge {
         MusicProHooks.updatePublicStyle = { completion in
             KxAccountBridge.writeBio(completion: completion)
         }
+        MusicProHooks.applyDiscordStyle = { completion in
+            KxAccountBridge.applyDiscordStyle(completion: completion)
+        }
+        MusicProHooks.setProfileColor = { colorId, completion in
+            KxPublicStyle.ownColor = colorId
+            KxAccountBridge.setPremiumColor(colorId)
+            KxAccountBridge.writeBio(completion: completion)
+        }
         KxAppTime.shared.start()
+        // kx7 users' name and profile colors, everywhere Telegram draws a user's color
+        KxPublicStyle.addOwnId(self.owner(context))
+        KxPeerColorOverride.provider = { userId in
+            return KxPublicStyle.colorOverride(userId: userId)
+        }
+        // kx7 profile backgrounds (Discord's profile themes), for you and the kx7 users whose bios were read
+        KxPeerColorOverride.bannerProvider = { userId in
+            let banner = KxPublicStyle.bannerOf(userId: userId)
+            return banner > 0 ? Int32(banner) : nil
+        }
+        KxProfileBanner.colors = { id in
+            guard let colors = KxDecor.bannerColors(id), colors.count >= 2 else {
+                return nil
+            }
+            return (edge: colors[0], center: colors[1])
+        }
+        // the Discord look is kx7's default: applied once, so a theme chosen later in Appearance stays
+        if !UserDefaults.standard.bool(forKey: "kx7.discordDefaultsApplied") {
+            UserDefaults.standard.set(true, forKey: "kx7.discordDefaultsApplied")
+            self.applyDiscordStyle(completion: { _ in })
+        }
         self.sync(upload: false, force: false, completion: nil)
         self.ensurePublicStyle()
+        self.startPresenceTracking(context)
     }
 
     private static func owner(_ context: AccountContext) -> Int64 {
@@ -197,10 +228,201 @@ public enum KxAccountBridge {
         }
     }
 
+    // MARK: the Discord look
+
+    /// Discord desktop: a dark neutral theme without bubbles (messages as a list with names), the blurple accent and
+    /// Discord's dark chat gray as the background. All through the app's own theme settings, so Appearance can undo it.
+    private static func applyDiscordStyle(completion: @escaping (String?) -> Void) {
+        guard let context = self.context else {
+            completion(MusicProText.localized("Sign in first", "Сначала войдите в аккаунт"))
+            return
+        }
+        let neutralNight = PresentationThemeReference.builtin(.neutralNight)
+        let discord = PresentationThemeAccentColor(index: 7701, baseColor: .preset, accentColor: 0xFF5865F2, bubbleColors: [], wallpaper: .color(0x1A1A1E))
+        let _ = (updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
+            var chatBubbleSettings = settings.chatBubbleSettings
+            chatBubbleSettings.bubbleMode = false
+            chatBubbleSettings.bubblelessTheme = neutralNight
+            chatBubbleSettings.bubblelessAutomaticTheme = neutralNight
+            var accentColors = settings.themeSpecificAccentColors
+            accentColors[neutralNight.index] = discord
+            return settings
+                .withUpdatedChatBubbleSettings(chatBubbleSettings)
+                .withUpdatedThemeSpecificAccentColors(accentColors)
+        })
+        |> deliverOnMainQueue).start(completed: {
+            completion(nil)
+        })
+    }
+
+    // MARK: profile color
+
+    /// With Premium the chosen color also becomes the real Telegram name and profile color.
+    private static func setPremiumColor(_ colorId: Int) {
+        guard let context = self.context, context.isPremium, colorId >= 0 else {
+            return
+        }
+        let color = PeerNameColor(rawValue: Int32(colorId))
+        let _ = context.engine.accountData.updateNameColorAndEmoji(nameColor: .preset(color: color, backgroundEmojiId: nil), profileColor: color, profileBackgroundEmojiId: nil).start()
+    }
+
+    // MARK: when chat partners were here
+
+    private static let presenceListDisposable = MetaDisposable()
+    private static let presenceDisposable = MetaDisposable()
+    private static var presenceNames: [EnginePeer.Id: String] = [:]
+    private static var lastPresences: [EnginePeer.Id: EnginePeer.Presence?] = [:]
+    /// The people you chat with, in chat list order (no bots, not yourself, not deleted, not the service account).
+    private static var friendPeers: [EnginePeer] = []
+    /// The friends row on top of the chat list: those people, the ones online first.
+    public static let friends = ValuePromise<[KxFriend]>([], ignoreRepeated: true)
+    private static var onlineSince: [EnginePeer.Id: Double] = [:]
+    private static var presenceTimer: SwiftSignalKit.Timer?
+    private static var lastOutgoingReads: [EnginePeer.Id: KxOutgoingRead] = [:]
+
+    /// Watches the online status of the private chats in the chat list and writes down each online session.
+    private static func startPresenceTracking(_ context: AccountContext) {
+        let selfId = context.account.peerId
+        self.presenceListDisposable.set((context.engine.messages.chatList(group: .root, count: 100)
+        |> map { list -> ([EnginePeer.Id: String], [EnginePeer.Id: KxOutgoingRead], [EnginePeer]) in
+            var result: [EnginePeer.Id: String] = [:]
+            var reads: [EnginePeer.Id: KxOutgoingRead] = [:]
+            var people: [EnginePeer] = []
+            // newest chats first, as the chat list shows them
+            let ordered = list.items.sorted(by: { $0.index > $1.index })
+            for item in ordered {
+                if let peer = item.renderedPeer.peers[item.renderedPeer.peerId], case let .user(user) = peer, user.botInfo == nil, user.id != selfId {
+                    result[user.id] = [user.firstName, user.lastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+                    if !peer.isDeleted && user.id.id._internalGetInt64Value() != 777000 && people.count < 30 {
+                        people.append(peer)
+                    }
+                    // your last message in the chat, and whether they have read it
+                    if let message = item.messages.max(by: { $0.id.id < $1.id.id }), !message.flags.contains(.Incoming) {
+                        reads[user.id] = KxOutgoingRead(messageId: message.id.id, read: item.readCounters?.isOutgoingMessageIndexRead(message.index) ?? false)
+                    }
+                }
+            }
+            return (result, reads, people)
+        }
+        |> deliverOnMainQueue).start(next: { names, reads, people in
+            KxAccountBridge.noteReads(context, reads, names: names)
+            let changedPeople = people.map { $0.id } != KxAccountBridge.friendPeers.map { $0.id }
+            KxAccountBridge.friendPeers = people
+            KxAccountBridge.publishFriends()
+            if changedPeople {
+                KxAccountBridge.watchFriendDecor(context, people.map { $0.id })
+            }
+            let changed = Set(names.keys) != Set(KxAccountBridge.presenceNames.keys)
+            KxAccountBridge.presenceNames = names
+            if changed {
+                KxAccountBridge.subscribePresences(context, Array(names.keys))
+            }
+        }))
+        if self.presenceTimer == nil {
+            // a status that simply expires sends no update: look again now and then
+            let timer = SwiftSignalKit.Timer(timeout: 30.0, repeat: true, completion: {
+                if let context = KxAccountBridge.context {
+                    KxAccountBridge.evaluatePresences(context)
+                }
+            }, queue: Queue.mainQueue())
+            self.presenceTimer = timer
+            timer.start()
+        }
+    }
+
+    /// "Opened the chat and read your messages": your last message there went from unread to read.
+    private static func noteReads(_ context: AccountContext, _ reads: [EnginePeer.Id: KxOutgoingRead], names: [EnginePeer.Id: String]) {
+        let now = Date().timeIntervalSince1970
+        let owner = self.owner(context)
+        for (peerId, current) in reads {
+            if let previous = self.lastOutgoingReads[peerId], previous.messageId == current.messageId, !previous.read, current.read {
+                KxPresenceStore.shared.add(owner: owner, peer: peerId.id._internalGetInt64Value(), name: names[peerId] ?? "", start: now, end: now, read: true)
+            }
+        }
+        self.lastOutgoingReads = reads
+    }
+
+    private static func subscribePresences(_ context: AccountContext, _ ids: [EnginePeer.Id]) {
+        self.presenceDisposable.set((context.engine.data.subscribe(EngineDataMap(ids.map(TelegramEngine.EngineData.Item.Peer.Presence.init)))
+        |> deliverOnMainQueue).start(next: { presences in
+            KxAccountBridge.lastPresences = presences
+            KxAccountBridge.evaluatePresences(context)
+        }))
+    }
+
+    private static let friendAboutDisposable = MetaDisposable()
+    private static var fetchedAbout: Set<EnginePeer.Id> = []
+
+    /// Reads the bios of the people you chat with, so their kx7 frames, backgrounds and colors show (in the friends
+    /// row, the chats and their profiles), and asks the server once for those not read yet.
+    private static func watchFriendDecor(_ context: AccountContext, _ ids: [EnginePeer.Id]) {
+        self.friendAboutDisposable.set((context.engine.data.subscribe(EngineDataMap(ids.map(TelegramEngine.EngineData.Item.Peer.AboutText.init)))
+        |> deliverOnMainQueue).start(next: { abouts in
+            var changed = false
+            for (peerId, about) in abouts {
+                if case let .known(value) = about {
+                    let userId = peerId.id._internalGetInt64Value()
+                    let before = KxPublicStyle.frameOf(userId: userId)
+                    KxPublicStyle.remember(userId: userId, about: value)
+                    if KxPublicStyle.frameOf(userId: userId) != before {
+                        changed = true
+                    }
+                } else if !KxAccountBridge.fetchedAbout.contains(peerId) {
+                    KxAccountBridge.fetchedAbout.insert(peerId)
+                    let _ = context.engine.peers.fetchAndUpdateCachedPeerData(peerId: peerId).start()
+                }
+            }
+            if changed {
+                KxAccountBridge.publishFriends()
+            }
+        }))
+    }
+
+    private static func publishFriends() {
+        let now = Date().timeIntervalSince1970
+        var online: [KxFriend] = []
+        var others: [KxFriend] = []
+        for peer in self.friendPeers {
+            var isOnline = false
+            if let presence = self.lastPresences[peer.id] ?? nil, case let .present(until) = presence.status {
+                isOnline = Double(until) > now
+            }
+            if isOnline {
+                online.append(KxFriend(peer: peer, isOnline: true, frame: KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value())))
+            } else {
+                others.append(KxFriend(peer: peer, isOnline: false, frame: KxPublicStyle.frameOf(userId: peer.id.id._internalGetInt64Value())))
+            }
+        }
+        self.friends.set(online + others)
+    }
+
+    private static func evaluatePresences(_ context: AccountContext) {
+        self.publishFriends()
+        let now = Date().timeIntervalSince1970
+        let owner = self.owner(context)
+        for (peerId, presence) in self.lastPresences {
+            var online = false
+            if let presence = presence, case let .present(until) = presence.status {
+                online = Double(until) > now
+            }
+            if online {
+                if self.onlineSince[peerId] == nil {
+                    self.onlineSince[peerId] = now
+                }
+            } else if let since = self.onlineSince.removeValue(forKey: peerId) {
+                var end = now
+                if let presence = presence, presence.lastActivity > 0 {
+                    end = min(now, Double(presence.lastActivity))
+                }
+                KxPresenceStore.shared.add(owner: owner, peer: peerId.id._internalGetInt64Value(), name: self.presenceNames[peerId] ?? "", start: since, end: end)
+            }
+        }
+    }
+
     // MARK: the name style other kx7 users see
 
     private static func ensurePublicStyle() {
-        if self.styleCheckedThisLaunch || !KxPublicStyle.isSharing {
+        if self.styleCheckedThisLaunch || !KxPublicStyle.isSharing && KxPublicStyle.ownColor < 0 && KxPublicStyle.ownFrame == 0 && KxPublicStyle.ownBanner == 0 {
             return
         }
         self.styleCheckedThisLaunch = true
@@ -242,4 +464,18 @@ public enum KxAccountBridge {
             })
         })
     }
+}
+
+/// Your last message in a chat and whether it has been read, to notice the moment it is.
+private struct KxOutgoingRead: Equatable {
+    let messageId: Int32
+    let read: Bool
+}
+
+/// One person in the friends row: someone you chat with, and whether they are online now.
+public struct KxFriend: Equatable {
+    public let peer: EnginePeer
+    public let isOnline: Bool
+    /// Their kx7 avatar frame (`KxDecor`), 0 for none.
+    public let frame: Int
 }
