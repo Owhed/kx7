@@ -564,7 +564,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
         })
-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
+        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) ?? kxSideloadedAppGroupUrl()
         
         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
         self.buildConfig = buildConfig
@@ -3788,4 +3788,33 @@ private final class NavigationBarOverflowMenuReferenceSource: ContextReferenceCo
     func transitionInfo() -> ContextControllerReferenceViewInfo? {
         return ContextControllerReferenceViewInfo(referenceView: self.sourceView, contentAreaInScreenSpace: mainWindowScreenBounds)
     }
+}
+
+/// kx7: an app installed with Sideloadly or AltStore (a free Apple ID) is re-signed with another bundle id and its
+/// app group renamed, so "group.<bundle id>" does not exist and the app stopped on a black screen ("Error 2").
+/// Takes the app group the installed profile really grants, else a folder of the app's own (the extensions then do
+/// not share the app's data, but the app works).
+private func kxSideloadedAppGroupUrl() -> URL? {
+    if let path = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision"), let data = try? Data(contentsOf: URL(fileURLWithPath: path)) {
+        let text = String(decoding: data, as: UTF8.self)
+        if let start = text.range(of: "<?xml"), let end = text.range(of: "</plist>"), start.lowerBound < end.upperBound {
+            let plistText = String(text[start.lowerBound ..< end.upperBound])
+            if let plistData = plistText.data(using: .utf8),
+               let plist = try? PropertyListSerialization.propertyList(from: plistData, options: [], format: nil) as? [String: Any],
+               let entitlements = plist["Entitlements"] as? [String: Any],
+               let groups = entitlements["com.apple.security.application-groups"] as? [String] {
+                for group in groups {
+                    if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) {
+                        return url
+                    }
+                }
+            }
+        }
+    }
+    guard let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        return nil
+    }
+    let url = support.appendingPathComponent("kx7-group", isDirectory: true)
+    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true, attributes: nil)
+    return url
 }
