@@ -16,6 +16,7 @@ on:
       - 'releases/**'
       - 'android/**'
       - 'README.md'
+      - 'BUILDING.md'
   workflow_dispatch:
 
 defaults:
