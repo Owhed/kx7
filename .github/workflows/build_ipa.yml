@@ -15,8 +15,7 @@ on:
     paths-ignore:
       - 'releases/**'
       - 'android/**'
-      - 'README.md'
-      - 'BUILDING.md'
+      - '**.md'
   workflow_dispatch:
 
 defaults:
