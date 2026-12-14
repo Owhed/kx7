@@ -785,10 +785,10 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
     }
 
     // kx7: while music plays (and "gradients move with the music" is on) the gradient name is redrawn
-    private var kxPulseTimer: Timer?
+    private var kxPulseTimer: Foundation.Timer?
 
     private func kxStartPulse() {
-        self.kxPulseTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true, block: { [weak self] _ in
+        self.kxPulseTimer = Foundation.Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true, block: { [weak self] _ in
             guard let self, KxTheme.isPulsing || self.kxWasPulsing, case .peer? = self.titleContent else {
                 return
             }

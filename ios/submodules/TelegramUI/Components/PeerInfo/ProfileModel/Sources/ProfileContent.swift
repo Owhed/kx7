@@ -1,3 +1,4 @@
+import Foundation
 import CoreGraphics
 
 /// A header button, mapped from today's `PeerInfoHeaderButtonKey` by the screen's adapter.
