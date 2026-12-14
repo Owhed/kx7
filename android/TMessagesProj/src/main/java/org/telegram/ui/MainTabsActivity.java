@@ -466,7 +466,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         tabsViewWrapper = new FrameLayout(context);
         tabsViewWrapper.setOnClickListener(v -> {});
         tabsViewWrapper.addView(tabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
-        if (org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled()) {
+        if (org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled() && org.telegram.messenger.musicpro.KxDiscord.userPanel()) {
             kxUserPanel = new org.telegram.ui.MusicPro.KxUserPanel(context,
                     () -> {
                         viewPager.scrollToPosition(POSITION_PROFILE);

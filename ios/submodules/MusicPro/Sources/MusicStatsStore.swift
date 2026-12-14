@@ -392,6 +392,9 @@ public final class MusicListeningTracker: @unchecked Sendable {
         MusicStatsStore.shared.record(track: track, ms: ms, plays: plays)
     })
 
+    /// Music is playing now (Telegram's player or internet music): kx7 gradients move while it does.
+    public private(set) var isPlayingNow = false
+
     private init() {
     }
 
@@ -404,6 +407,7 @@ public final class MusicListeningTracker: @unchecked Sendable {
     ///   - positionMs: playback position, negative when unknown
     ///   - isPlaying: true only while sound actually plays (not paused or buffering)
     public func update(track: MusicTrack?, positionMs: Int64, isPlaying: Bool) {
+        self.isPlayingNow = isPlaying && track != nil
         self.lock.lock()
         defer { self.lock.unlock() }
         self.clock.tick(nowMs: MusicListeningTracker.nowMs(), track: track, positionMs: positionMs, playing: isPlaying)

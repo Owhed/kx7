@@ -486,6 +486,8 @@ public func profileContent(_ s: ProfileSnapshot) -> ProfileContent {
     // ones).
     let showsVerificationFooter = s.hasVerification && s.reaction == nil
     guard let bot = s.bot else {
+        // kx7: the order of the info rows chosen in kx7 Settings > Profile layout
+        infoRows = kxOrderedInfoRows(infoRows)
         return ProfileContent(leadingCards: leadingCards, infoRows: infoRows, actionRows: actionRows, showsVerificationFooter: showsVerificationFooter)
     }
 
@@ -624,4 +626,33 @@ public func profileBirthdayConfettiDecision(hasBirthday: Bool, isToday: Bool, al
     }
     // Never on the account's own profiles (today's `!isMyProfile && !isMediaOnly`, PIS:6475).
     return (true, isToday && !isOwnProfile)
+}
+
+
+/// kx7: sorts phone (p), bio (a), username (u) and birthday (b) in the order kept in `kx7.profileOrder`;
+/// warnings stay first and the other rows keep their places after these.
+func kxOrderedInfoRows(_ rows: [ProfileInfoRow]) -> [ProfileInfoRow] {
+    guard let order = UserDefaults.standard.string(forKey: "kx7.profileOrder"), order.count == 4 else {
+        return rows
+    }
+    let letters = Array(order)
+    func rank(_ row: ProfileInfoRow, index: Int) -> Int {
+        let letter: Character?
+        switch row {
+        case .phone: letter = "p"
+        case .bio: letter = "a"
+        case .username: letter = "u"
+        case .birthday: letter = "b"
+        case .fakeWarning, .scamWarning, .fakeBotWarning, .scamBotWarning: return -1
+        default: letter = nil
+        }
+        if let letter, let position = letters.firstIndex(of: letter) {
+            return position
+        }
+        return 10 + index
+    }
+    return rows.enumerated().sorted { a, b in
+        let ra = rank(a.element, index: a.offset), rb = rank(b.element, index: b.offset)
+        return ra != rb ? ra < rb : a.offset < b.offset
+    }.map { $0.element }
 }

@@ -125,11 +125,11 @@ extension ChatListV2Screen {
         let presentationData = self.presentationData
         // The notice, the player and live locations (CLCN:1519-1617), on every list.
         var panels: [HeaderPanelContainerComponent.Panel] = []
-        if !self.kxFriends.isEmpty && !self.isUnreadOnly {
+        if !self.kxFriends.isEmpty && !self.isUnreadOnly && (UserDefaults.standard.object(forKey: "kx7.friendsRow") as? Bool ?? true) {
             // kx7: Discord's friends row on top; the stories stay folded into the title until the list is pulled down
             panels.append(HeaderPanelContainerComponent.Panel(
                 key: "kxFriends",
-                orderIndex: -2,
+                orderIndex: UserDefaults.standard.bool(forKey: "kx7.friendsBelowFolders") ? 1000 : -2,
                 component: AnyComponent(KxFriendsPanelComponent(
                     context: self.context,
                     theme: presentationData.theme,

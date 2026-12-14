@@ -21,6 +21,7 @@ import org.telegram.messenger.musicpro.KxDecor;
 import org.telegram.messenger.musicpro.KxDiscord;
 import org.telegram.messenger.musicpro.KxPublicStyle;
 import org.telegram.messenger.musicpro.KxStyle;
+import org.telegram.messenger.musicpro.KxTheme;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -60,6 +61,14 @@ public class KxCustomizeActivity extends UniversalFragment {
     private static final int ID_BANNER = 14;
     private static final int ID_EFFECT = 15;
     private static final int ID_NAMEPLATE = 16;
+    private static final int ID_UI_ACCENT = 17;
+    private static final int ID_UI_BACKGROUND = 18;
+    private static final int ID_UI_SAVED = 19;
+    private static final int ID_UI_MUSIC = 20;
+    private static final int ID_LAYOUT_RAIL_RIGHT = 21;
+    private static final int ID_LAYOUT_FRIENDS = 22;
+    private static final int ID_LAYOUT_PANEL = 23;
+    private static final int ID_PROFILE_ORDER = 24;
     private static final int ID_WALLPAPER_BASE = 100;
 
     private boolean publicBusy;
@@ -143,6 +152,22 @@ public class KxCustomizeActivity extends UniversalFragment {
         items.add(UItem.asShadow(t(
                 "On by default: the dark Discord theme, messages as a list with names instead of bubbles, and the home screen like Discord's: groups and channels as round icons on the left, personal chats on the right. The column change shows after the app restarts. Another theme: Themes, font size, night mode below.",
                 "Включено по умолчанию: тёмная тема Discord, сообщения списком с именами вместо пузырей и главный экран как в Discord — группы и каналы круглыми иконками слева, личные чаты справа. Колонка меняется после перезапуска приложения. Другая тема: «Темы, размер шрифта, ночной режим» ниже.")));
+
+        items.add(UItem.asHeader(t("Layout", "Расположение")));
+        items.add(UItem.asCheck(ID_LAYOUT_RAIL_RIGHT, t("Column on the right", "Колонка справа")).setChecked(KxDiscord.railRight()));
+        items.add(UItem.asCheck(ID_LAYOUT_FRIENDS, t("People row at the top", "Ряд собеседников сверху")).setChecked(KxDiscord.friendsRow()));
+        items.add(UItem.asCheck(ID_LAYOUT_PANEL, t("Your panel at the bottom", "Ваша панель снизу")).setChecked(KxDiscord.userPanel()));
+        items.add(UItem.asButton(ID_PROFILE_ORDER, R.drawable.msg_contacts, t("Profile rows", "Строки в профиле"), KxDiscord.profileOrderName(KxDiscord.profileOrderSetting())));
+        items.add(UItem.asShadow(t("The column, the row and the panel change after the app restarts.", "Колонка, ряд и панель меняются после перезапуска приложения.")));
+
+        items.add(UItem.asHeader(t("Interface color", "Цвет интерфейса")));
+        items.add(UItem.asButton(ID_UI_ACCENT, R.drawable.msg_colors, t("Accent", "Акцент"), accentName()));
+        items.add(UItem.asButton(ID_UI_BACKGROUND, R.drawable.msg_background, t("Background", "Фон"), backgroundName(KxTheme.background())));
+        items.add(UItem.asButton(ID_UI_SAVED, R.drawable.msg_saved, t("Saved Messages icon", "Иконка «Избранного»"), savedName(KxTheme.savedIcon())));
+        items.add(UItem.asCheck(ID_UI_MUSIC, t("Gradients move with the music", "Градиенты двигаются под музыку")).setChecked(KxTheme.musicReactive()));
+        items.add(UItem.asShadow(t(
+                "The accent colors buttons, links, switches and icons. \"As my profile\" takes your profile color. With \"move with the music\" the gradient title and names run faster when the song gets louder.",
+                "Акцент красит кнопки, ссылки, переключатели и иконки. «Как профиль» берёт цвет вашего профиля. С «Градиенты двигаются под музыку» градиентный заголовок и ники бегут быстрее, когда песня громче.")));
 
         items.add(UItem.asHeader(t("Chat list title", "Заголовок списка чатов")));
         items.add(UItem.asButton(ID_TITLE_MODE, R.drawable.msg_edit, t("Show", "Показывать"), titleModeName(mode)));
@@ -334,6 +359,9 @@ public class KxCustomizeActivity extends UniversalFragment {
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.error, error).show();
                 } else {
                     BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Color saved", "Цвет сохранён")).show();
+                    if (KxTheme.accentMode() == KxTheme.ACCENT_PROFILE) {
+                        KxTheme.apply();
+                    }
                 }
                 listView.adapter.update(true);
             });
@@ -489,6 +517,60 @@ public class KxCustomizeActivity extends UniversalFragment {
 
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_UI_ACCENT) {
+            showAccentPicker();
+            return;
+        }
+        if (item.id == ID_UI_BACKGROUND || item.id == ID_UI_SAVED) {
+            final boolean bg = item.id == ID_UI_BACKGROUND;
+            final CharSequence[] names = new CharSequence[3];
+            for (int i = 0; i < 3; i++) {
+                names[i] = bg ? backgroundName(i) : savedName(i);
+            }
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(bg ? t("Background", "Фон") : t("Saved Messages icon", "Иконка «Избранного»"));
+            builder.setItems(names, (d, which) -> {
+                if (bg) {
+                    KxTheme.setBackground(which);
+                } else {
+                    KxTheme.setSavedIcon(which);
+                }
+                listView.adapter.update(true);
+            });
+            showDialog(builder.create());
+            return;
+        }
+        if (item.id == ID_LAYOUT_RAIL_RIGHT || item.id == ID_LAYOUT_FRIENDS || item.id == ID_LAYOUT_PANEL) {
+            if (item.id == ID_LAYOUT_RAIL_RIGHT) {
+                KxDiscord.setRailRight(!KxDiscord.railRight());
+            } else if (item.id == ID_LAYOUT_FRIENDS) {
+                KxDiscord.setFriendsRow(!KxDiscord.friendsRow());
+            } else {
+                KxDiscord.setUserPanel(!KxDiscord.userPanel());
+            }
+            listView.adapter.update(true);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, t("Restart the app to see it", "Перезапустите приложение, чтобы увидеть")).show();
+            return;
+        }
+        if (item.id == ID_PROFILE_ORDER) {
+            final CharSequence[] names = new CharSequence[KxDiscord.PROFILE_ORDERS.length];
+            for (int i = 0; i < names.length; i++) {
+                names[i] = KxDiscord.profileOrderName(KxDiscord.PROFILE_ORDERS[i]);
+            }
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(t("Profile rows", "Строки в профиле"));
+            builder.setItems(names, (d, which) -> {
+                KxDiscord.setProfileOrder(KxDiscord.PROFILE_ORDERS[which]);
+                listView.adapter.update(true);
+            });
+            showDialog(builder.create());
+            return;
+        }
+        if (item.id == ID_UI_MUSIC) {
+            KxTheme.setMusicReactive(!KxTheme.musicReactive());
+            listView.adapter.update(true);
+            return;
+        }
         if (item.id == ID_DISCORD_THEME) {
             applyDiscordLook();
             return;
@@ -551,6 +633,98 @@ public class KxCustomizeActivity extends UniversalFragment {
                 presentFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
                 break;
         }
+    }
+
+    private String accentName() {
+        switch (KxTheme.accentMode()) {
+            case KxTheme.ACCENT_PROFILE:
+                return t("As my profile", "Как профиль");
+            case KxTheme.ACCENT_CUSTOM:
+                return String.format("#%06X", KxTheme.customColor() & 0xFFFFFF);
+            default:
+                return "Discord";
+        }
+    }
+
+    private static String backgroundName(int v) {
+        switch (v) {
+            case KxTheme.BG_BLACK:
+                return t("Black", "Чёрный");
+            case KxTheme.BG_TINTED:
+                return t("Accent tint", "С оттенком акцента");
+            default:
+                return t("Discord grey", "Серый Discord");
+        }
+    }
+
+    private static String savedName(int v) {
+        switch (v) {
+            case KxTheme.SAVED_BLACK:
+                return t("Black", "Чёрная");
+            case KxTheme.SAVED_TELEGRAM:
+                return t("Telegram blue", "Голубая Telegram");
+            default:
+                return t("Accent color", "Цвет акцента");
+        }
+    }
+
+    private void showAccentPicker() {
+        final ArrayList<CharSequence> labels = new ArrayList<>();
+        labels.add("Discord");
+        labels.add(t("As my profile", "Как профиль"));
+        labels.add(t("Enter a color code (#RRGGBB)…", "Ввести код цвета (#RRGGBB)…"));
+        for (int c : KxTheme.PALETTE) {
+            final android.text.SpannableStringBuilder label = new android.text.SpannableStringBuilder("\u2B24  " + String.format("#%06X", c & 0xFFFFFF));
+            label.setSpan(new android.text.style.ForegroundColorSpan(c), 0, 1, 0);
+            labels.add(label);
+        }
+        final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+        builder.setTitle(t("Accent", "Акцент"));
+        builder.setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+            if (which == 0) {
+                KxTheme.setAccent(KxTheme.ACCENT_DISCORD, KxTheme.customColor());
+            } else if (which == 1) {
+                KxTheme.setAccent(KxTheme.ACCENT_PROFILE, KxTheme.customColor());
+            } else if (which == 2) {
+                showHexEditor();
+                return;
+            } else {
+                KxTheme.setAccent(KxTheme.ACCENT_CUSTOM, KxTheme.PALETTE[which - 3]);
+            }
+            listView.adapter.update(true);
+        });
+        showDialog(builder.create());
+    }
+
+    private void showHexEditor() {
+        final Context context = getContext();
+        final EditTextBoldCursor editText = new EditTextBoldCursor(context);
+        editText.setText(String.format("#%06X", KxTheme.customColor() & 0xFFFFFF));
+        editText.setSelection(editText.length());
+        editText.setSingleLine(true);
+        editText.setFilters(new InputFilter[]{new InputFilter.LengthFilter(7)});
+        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        editText.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        editText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18);
+        editText.setBackground(null);
+        final FrameLayout container = new FrameLayout(context);
+        container.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 24, 6, 24, 0));
+        final AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
+        builder.setTitle(t("Color code", "Код цвета"));
+        builder.setView(container);
+        builder.setPositiveButton(t("Save", "Сохранить"), (dialog, which) -> {
+            try {
+                final String text = editText.getText() == null ? "" : editText.getText().toString().trim().replace("#", "");
+                KxTheme.setAccent(KxTheme.ACCENT_CUSTOM, (int) Long.parseLong(text, 16));
+                listView.adapter.update(true);
+            } catch (Exception e) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("Use a code like #FF3366", "Нужен код вида #FF3366")).show();
+            }
+        });
+        builder.setNegativeButton(t("Cancel", "Отмена"), null);
+        showDialog(builder.create());
+        editText.requestFocus();
+        AndroidUtilities.runOnUIThread(() -> AndroidUtilities.showKeyboard(editText), 200);
     }
 
     @Override

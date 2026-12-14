@@ -573,9 +573,19 @@ public final class AvatarNode: ASDisplayNode {
         UIColor(white: 1.0, alpha: 0.22), UIColor(white: 1.0, alpha: 0.18)
     ]
     
-    static let savedMessagesColors: [UIColor] = [
-        UIColor(rgb: 0x2a9ef1), UIColor(rgb: 0x72d5fd)
-    ]
+    // kx7: the Saved Messages icon in the accent color (default), black, or Telegram's blue (kx7 Settings > Interface color)
+    static var savedMessagesColors: [UIColor] {
+        switch UserDefaults.standard.integer(forKey: "kx7.savedIcon") {
+        case 1:
+            return [UIColor(rgb: 0x2B2B2B), UIColor(rgb: 0x000000)]
+        case 2:
+            return [UIColor(rgb: 0x2a9ef1), UIColor(rgb: 0x72d5fd)]
+        default:
+            let accent = UInt32(truncatingIfNeeded: UserDefaults.standard.object(forKey: "kx7.uiResolvedAccent") as? Int ?? 0x5865F2) & 0xFFFFFF
+            let color = UIColor(rgb: accent)
+            return [color.withMultipliedBrightnessBy(0.8), color.withMultipliedBrightnessBy(1.15)]
+        }
+    }
     
     static let repostColors: [UIColor] = [
         UIColor(rgb: 0x3DA1FD), UIColor(rgb: 0x34C76F)

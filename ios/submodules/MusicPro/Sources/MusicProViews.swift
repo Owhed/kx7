@@ -325,6 +325,22 @@ struct MusicProSettingsView: View {
     @State private var decorBanner = KxPublicStyle.ownBanner
     @State private var decorEffect = KxPublicStyle.ownEffect
     @State private var decorNameplate = KxPublicStyle.ownNameplate
+    @State private var uiAccentMode = KxTheme.accentMode
+    @State private var uiCustom = KxTheme.uiColor(KxTheme.customColor)
+    @State private var uiBackground = KxTheme.background
+    @State private var uiSaved = KxTheme.savedIcon
+    @State private var uiMusic = KxTheme.musicReactive
+    @State private var layoutFriends = KxTheme.friendsRow
+    @State private var layoutFriendsBelow = KxTheme.friendsBelowFolders
+    @State private var profileOrder = KxTheme.profileOrder
+
+    private func applyInterface() {
+        MusicProHooks.applyDiscordStyle?({ error in
+            DispatchQueue.main.async {
+                self.discordResult = error ?? mpText("Done", "Готово")
+            }
+        })
+    }
 
     private func saveStyle() {
         guard let update = MusicProHooks.updatePublicStyle else {
@@ -356,6 +372,80 @@ struct MusicProSettingsView: View {
                         Text(result).font(.footnote).foregroundColor(.secondary)
                     }
                 }
+                Section(header: Text(mpText("Interface color", "Цвет интерфейса")), footer: Text(mpText(
+                    "The accent colors buttons, links, switches and icons. \"As my profile\" takes your profile color.",
+                    "Акцент красит кнопки, ссылки, переключатели и иконки. «Как профиль» берёт цвет вашего профиля."))) {
+                    Picker(mpText("Accent", "Акцент"), selection: Binding(get: { self.uiAccentMode }, set: { value in
+                        self.uiAccentMode = value
+                        KxTheme.accentMode = value
+                        self.applyInterface()
+                    })) {
+                        Text("Discord").tag(KxTheme.accentDiscord)
+                        Text(mpText("As my profile", "Как профиль")).tag(KxTheme.accentProfile)
+                        Text(mpText("My color", "Свой цвет")).tag(KxTheme.accentCustom)
+                    }
+                    if self.uiAccentMode == KxTheme.accentCustom {
+                        if #available(iOS 14.0, *) {
+                            ColorPicker(mpText("Any color", "Любой цвет"), selection: Binding(get: { Color(self.uiCustom) }, set: { value in
+                                let color = UIColor(value)
+                                self.uiCustom = color
+                                KxTheme.customColor = KxTheme.argb(color)
+                                self.applyInterface()
+                            }), supportsOpacity: false)
+                        }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 10) {
+                                ForEach(0 ..< KxTheme.palette.count, id: \.self) { i in
+                                    Circle().fill(Color(KxTheme.uiColor(KxTheme.palette[i]))).frame(width: 30, height: 30)
+                                        .onTapGesture {
+                                            self.uiCustom = KxTheme.uiColor(KxTheme.palette[i])
+                                            KxTheme.customColor = KxTheme.palette[i]
+                                            self.applyInterface()
+                                        }
+                                }
+                            }.padding(.vertical, 4)
+                        }
+                    }
+                    Picker(mpText("Background", "Фон"), selection: Binding(get: { self.uiBackground }, set: { value in
+                        self.uiBackground = value
+                        KxTheme.background = value
+                        self.applyInterface()
+                    })) {
+                        ForEach(0 ..< 3, id: \.self) { id in
+                            Text(KxTheme.backgroundName(id)).tag(id)
+                        }
+                    }
+                    Picker(mpText("Saved Messages icon", "Иконка «Избранного»"), selection: Binding(get: { self.uiSaved }, set: { value in
+                        self.uiSaved = value
+                        KxTheme.savedIcon = value
+                    })) {
+                        ForEach(0 ..< 3, id: \.self) { id in
+                            Text(KxTheme.savedIconName(id)).tag(id)
+                        }
+                    }
+                    Toggle(mpText("Gradients move with the music", "Градиенты двигаются под музыку"), isOn: Binding(get: { self.uiMusic }, set: { value in
+                        self.uiMusic = value
+                        KxTheme.musicReactive = value
+                    }))
+                }
+                Section(header: Text(mpText("Layout", "Расположение")), footer: Text(mpText("The Saved Messages icon and the layout change after the app restarts.", "Иконка «Избранного» и расположение меняются после перезапуска приложения."))) {
+                    Toggle(mpText("People row at the top", "Ряд собеседников сверху"), isOn: Binding(get: { self.layoutFriends }, set: { value in
+                        self.layoutFriends = value
+                        KxTheme.friendsRow = value
+                    }))
+                    Picker(mpText("Profile rows", "Строки в профиле"), selection: Binding(get: { self.profileOrder }, set: { value in
+                        self.profileOrder = value
+                        KxTheme.profileOrder = value
+                    })) {
+                        ForEach(KxTheme.profileOrders, id: \.self) { order in
+                            Text(KxTheme.profileOrderName(order)).tag(order)
+                        }
+                    }
+                    Toggle(mpText("People row below the folders", "Ряд собеседников под папками"), isOn: Binding(get: { self.layoutFriendsBelow }, set: { value in
+                        self.layoutFriendsBelow = value
+                        KxTheme.friendsBelowFolders = value
+                    }))
+                }
                 Section(header: Text(mpText("Name and profile color", "Цвет имени и профиля")), footer: Text(mpText(
                     "Any of Telegram's colors, with or without Premium: everybody with kx7 sees it (it is saved in your bio as invisible characters). With Premium it is also set as your real Telegram color.",
                     "Любой цвет Telegram, с Premium и без: его видят все, у кого kx7 (он хранится в описании профиля невидимыми символами). С Premium он ставится и как настоящий цвет Telegram."))) {
@@ -364,6 +454,9 @@ struct MusicProSettingsView: View {
                         MusicProHooks.setProfileColor?(value, { error in
                             DispatchQueue.main.async {
                                 self.colorResult = error ?? mpText("Saved", "Сохранено")
+                                if KxTheme.accentMode == KxTheme.accentProfile {
+                                    self.applyInterface()
+                                }
                             }
                         })
                     })) {

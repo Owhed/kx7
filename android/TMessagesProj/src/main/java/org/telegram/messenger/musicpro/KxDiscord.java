@@ -42,6 +42,62 @@ public final class KxDiscord {
         prefs().edit().putBoolean(KEY_LAYOUT, enabled).apply();
     }
 
+    /** Layout choices (after a restart): the column on the right, the friends row, the user panel. */
+    public static boolean railRight() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_rail_right", false);
+    }
+
+    public static void setRailRight(boolean value) {
+        prefs().edit().putBoolean("kx_rail_right", value).apply();
+    }
+
+    public static boolean friendsRow() {
+        return ApplicationLoader.applicationContext == null || prefs().getBoolean("kx_friends_row", true);
+    }
+
+    public static void setFriendsRow(boolean value) {
+        prefs().edit().putBoolean("kx_friends_row", value).apply();
+    }
+
+    public static boolean userPanel() {
+        return ApplicationLoader.applicationContext == null || prefs().getBoolean("kx_user_panel", true);
+    }
+
+    public static void setUserPanel(boolean value) {
+        prefs().edit().putBoolean("kx_user_panel", value).apply();
+    }
+
+    /** Profile info rows order: p phone, a bio, u username, b birthday ("" = Telegram's order). */
+    public static final String[] PROFILE_ORDERS = {"", "paub", "aupb", "uabp", "abup", "baup", "ubap"};
+
+    public static String profileOrder() {
+        final String o = ApplicationLoader.applicationContext == null ? "" : prefs().getString("kx_profile_order", "");
+        return o.length() == 4 ? o : "paub";
+    }
+
+    public static String profileOrderSetting() {
+        return prefs().getString("kx_profile_order", "");
+    }
+
+    public static void setProfileOrder(String value) {
+        prefs().edit().putString("kx_profile_order", value).apply();
+    }
+
+    public static String profileOrderName(String order) {
+        if (order.isEmpty()) {
+            return MusicProText.t("As in Telegram", "Как в Telegram");
+        }
+        final StringBuilder sb = new StringBuilder();
+        for (char c : order.toCharArray()) {
+            if (sb.length() > 0) {
+                sb.append(" → ");
+            }
+            sb.append(c == 'p' ? MusicProText.t("Phone", "Телефон") : c == 'a' ? MusicProText.t("Bio", "О себе")
+                    : c == 'u' ? MusicProText.t("Username", "Имя пользователя") : MusicProText.t("Birthday", "День рождения"));
+        }
+        return sb.toString();
+    }
+
     /** Copies the bundled theme to a file Telegram's theme code can read. */
     public static File themeFile() throws Exception {
         final File file = new File(ApplicationLoader.applicationContext.getCacheDir(), THEME_NAME + ".attheme");

@@ -353,9 +353,21 @@ public enum KxPublicStyle {
         let format = UIGraphicsImageRendererFormat()
         format.scale = UIScreen.main.scale
         let image = UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { context in
-            let cgColors = colors.map { $0.cgColor } as CFArray
-            if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cgColors, locations: nil) {
-                context.cgContext.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: width, y: 0), options: [.drawsAfterEndLocation])
+            let phase = KxTheme.phase
+            if phase == 0.0 {
+                let cgColors = colors.map { $0.cgColor } as CFArray
+                if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: cgColors, locations: nil) {
+                    context.cgContext.drawLinearGradient(gradient, start: CGPoint(x: 0, y: 0), end: CGPoint(x: width, y: 0), options: [.drawsAfterEndLocation])
+                }
+            } else {
+                // with "gradients move with the music": the colors run along the name, there and back
+                let loop = (colors + colors.reversed().dropFirst()).map { $0.cgColor } as CFArray
+                if let gradient = CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: loop, locations: nil) {
+                    let span = width * 2.0
+                    let start = -phase * span
+                    context.cgContext.drawLinearGradient(gradient, start: CGPoint(x: start, y: 0), end: CGPoint(x: start + span, y: 0), options: [])
+                    context.cgContext.drawLinearGradient(gradient, start: CGPoint(x: start + span, y: 0), end: CGPoint(x: start + span * 2.0, y: 0), options: [])
+                }
             }
         }
         let result = NSMutableAttributedString(attributedString: name)

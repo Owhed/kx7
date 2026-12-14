@@ -154,9 +154,11 @@ public final class KxStyle {
             height = AndroidUtilities.dp(22);
             baselineOffset = (height - (fm.descent - fm.ascent)) / 2f - fm.ascent;
             if (gradient != null) {
-                paint.setShader(new LinearGradient(0, 0, width, 0, gradient, null, Shader.TileMode.CLAMP));
+                paint.setShader(new LinearGradient(0, 0, width, 0, gradient, null, Shader.TileMode.MIRROR));
             }
         }
+
+        private boolean moved;
 
         public boolean hasGradient() {
             return gradient != null;
@@ -166,8 +168,18 @@ public final class KxStyle {
         public void draw(Canvas canvas) {
             canvas.save();
             canvas.translate(getBounds().left, getBounds().top + (getBounds().height() - height) / 2f);
+            final boolean pulsing = gradient != null && KxTheme.isPulsing();
+            if (gradient != null && (pulsing || moved)) {
+                final android.graphics.Matrix m = new android.graphics.Matrix();
+                m.setTranslate(pulsing ? KxTheme.phase() * width * 2 : 0, 0);
+                paint.getShader().setLocalMatrix(m);
+                moved = pulsing;
+            }
             canvas.drawText(text, 0, baselineOffset, paint);
             canvas.restore();
+            if (pulsing) {
+                invalidateSelf();
+            }
         }
 
         @Override

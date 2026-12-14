@@ -20,7 +20,7 @@ public enum KxAccountBridge {
     private static weak var context: AccountContext?
     private static var busy = false
     private static var uploadedStamp: Int64 = -1
-    private static var styleCheckedThisLaunch = false
+    private static var styleCheckedAccounts = Set<Int64>()
 
     public static func attach(context: AccountContext) {
         self.context = context
@@ -49,6 +49,10 @@ public enum KxAccountBridge {
             KxAccountBridge.writeBio(completion: completion)
         }
         KxAppTime.shared.start()
+        // every signed-in account carries the same kx7 style: write it to this one's bio too
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            KxAccountBridge.ensurePublicStyle()
+        }
         // kx7 users' name and profile colors, everywhere Telegram draws a user's color
         KxPublicStyle.addOwnId(self.owner(context))
         KxPeerColorOverride.provider = { userId in
@@ -238,7 +242,15 @@ public enum KxAccountBridge {
             return
         }
         let neutralNight = PresentationThemeReference.builtin(.neutralNight)
-        let discord = PresentationThemeAccentColor(index: 7701, baseColor: .preset, accentColor: 0xFF5865F2, bubbleColors: [], wallpaper: .color(0x1A1A1E))
+        // kx7 interface color: Discord blue, your profile color or your own color, on the chosen background
+        var accent: UInt32 = KxTheme.discordBlue
+        if KxTheme.accentMode == KxTheme.accentCustom {
+            accent = KxTheme.customColor
+        } else if KxTheme.accentMode == KxTheme.accentProfile, KxPublicStyle.ownColor >= 0 {
+            accent = KxTheme.argb(context.peerNameColors.get(PeerNameColor(rawValue: Int32(KxPublicStyle.ownColor)), dark: true).main)
+        }
+        KxTheme.resolvedAccent = accent
+        let discord = PresentationThemeAccentColor(index: 7701, baseColor: .preset, accentColor: accent, bubbleColors: [], wallpaper: .color(KxTheme.backgroundColor(accent: accent)))
         let _ = (updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
             var chatBubbleSettings = settings.chatBubbleSettings
             chatBubbleSettings.bubbleMode = false
@@ -422,14 +434,21 @@ public enum KxAccountBridge {
     // MARK: the name style other kx7 users see
 
     private static func ensurePublicStyle() {
-        if self.styleCheckedThisLaunch || !KxPublicStyle.isSharing && KxPublicStyle.ownColor < 0 && KxPublicStyle.ownFrame == 0 && KxPublicStyle.ownBanner == 0 && KxPublicStyle.ownEffect == 0 && KxPublicStyle.ownNameplate == 0 {
+        guard let accountId = self.context?.account.peerId.id._internalGetInt64Value() else {
             return
         }
-        self.styleCheckedThisLaunch = true
+        if self.styleCheckedAccounts.contains(accountId) || !KxPublicStyle.isSharing && KxPublicStyle.ownColor < 0 && KxPublicStyle.ownFrame == 0 && KxPublicStyle.ownBanner == 0 && KxPublicStyle.ownEffect == 0 && KxPublicStyle.ownNameplate == 0 {
+            return
+        }
+        self.styleCheckedAccounts.insert(accountId)
         self.writeBio(completion: { _ in })
     }
 
     private static func writeBio(completion: @escaping (String?) -> Void) {
+        // the style changed: the other signed-in accounts get it when they are next opened
+        if let accountId = self.context?.account.peerId.id._internalGetInt64Value() {
+            self.styleCheckedAccounts = [accountId]
+        }
         guard let context = self.context else {
             completion(MusicProText.localized("Sign in first", "Сначала войдите в аккаунт"))
             return

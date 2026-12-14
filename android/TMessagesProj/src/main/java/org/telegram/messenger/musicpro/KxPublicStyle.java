@@ -238,8 +238,12 @@ public final class KxPublicStyle {
             final float width = Math.max(1, tp.measureText(text));
             if (shader == null || shaderWidth != width) {
                 shaderWidth = width;
-                shader = new LinearGradient(0, 0, width, 0, colors, null, Shader.TileMode.CLAMP);
+                shader = new LinearGradient(0, 0, width, 0, colors, null, Shader.TileMode.MIRROR);
             }
+            // with "gradient with the music" on, the colors run along the name while a song plays
+            final android.graphics.Matrix m = new android.graphics.Matrix();
+            m.setTranslate(KxTheme.isPulsing() ? KxTheme.phase() * width * 2 : 0, 0);
+            shader.setLocalMatrix(m);
             tp.setShader(shader);
         }
     }
@@ -284,7 +288,10 @@ public final class KxPublicStyle {
         editor.apply();
         KxStyle.version++;
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+        checkedAccounts.clear();
         writeBio(account, onDone);
+        checkedAccounts.add(UserConfig.getInstance(account).getClientUserId());
+        ensureOnStart(account);
     }
 
     /** Sets your frame and background (pass -1 to keep one) and writes them into the bio for other kx7 users. */
@@ -299,7 +306,10 @@ public final class KxPublicStyle {
         editor.apply();
         KxStyle.version++;
         NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
+        checkedAccounts.clear();
         writeBio(account, onDone);
+        checkedAccounts.add(UserConfig.getInstance(account).getClientUserId());
+        ensureOnStart(account);
     }
 
     /** Your profile color (Telegram's color id), or -1 for none. */
@@ -365,23 +375,42 @@ public final class KxPublicStyle {
                 ConnectionsManager.getInstance(account).sendRequest(req, null);
             }
         }
+        checkedAccounts.clear();
         writeBio(account, onDone);
+        checkedAccounts.add(UserConfig.getInstance(account).getClientUserId());
+        ensureOnStart(account);
     }
 
     /** Turns sharing on or off and writes the bio. onDone gets null on success or an error text. */
     public static void setSharing(int account, boolean share, int gradient, Utilities.Callback<String> onDone) {
         prefs().edit().putBoolean(KEY_SHARE, share).putInt(KEY_GRADIENT, gradient).apply();
         KxStyle.version++;
+        checkedAccounts.clear();
         writeBio(account, onDone);
+        checkedAccounts.add(UserConfig.getInstance(account).getClientUserId());
+        ensureOnStart(account);
     }
 
     /** Once per app start: puts the hidden style back if the bio was edited elsewhere (another app or device). */
-    public static void ensureOnStart(int account) {
-        if (checkedThisSession || !isSharing() && ownColor() < 0 && ownFrame() == 0 && ownBanner() == 0 && ownEffect() == 0 && ownNameplate() == 0 || !UserConfig.getInstance(account).isClientActivated()) {
+    private static final java.util.HashSet<Long> checkedAccounts = new java.util.HashSet<>();
+
+    /** Every signed-in account carries the same kx7 style, so each one's bio gets the marker. */
+    public static void ensureOnStart(int ignored) {
+        if (!isSharing() && ownColor() < 0 && ownFrame() == 0 && ownBanner() == 0 && ownEffect() == 0 && ownNameplate() == 0) {
             return;
         }
-        checkedThisSession = true;
-        writeBio(account, null);
+        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
+            UserConfig config = UserConfig.getInstance(a);
+            if (!config.isClientActivated()) {
+                continue;
+            }
+            long id = config.getClientUserId();
+            if (checkedAccounts.contains(id)) {
+                continue;
+            }
+            checkedAccounts.add(id);
+            writeBio(a, null);
+        }
     }
 
     private static void writeBio(int account, Utilities.Callback<String> onDone) {

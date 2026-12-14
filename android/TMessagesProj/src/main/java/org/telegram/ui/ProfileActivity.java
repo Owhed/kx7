@@ -11823,19 +11823,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 infoStartRow = rowCount;
-                if (!isBot && (hasPhone || !hasInfo)) {
-                    phoneRow = rowCount++;
-                }
-                if (userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
-                    userInfoRow = rowCount++;
-                }
-                if (user != null && username != null) {
-                    usernameRow = rowCount++;
-                }
-                if (userInfo != null) {
-                    if (userInfo.birthday != null) {
+                for (char kxRow : org.telegram.messenger.musicpro.KxDiscord.profileOrder().toCharArray()) {
+                    if (kxRow == 'p' && !isBot && (hasPhone || !hasInfo)) {
+                        phoneRow = rowCount++;
+                    } else if (kxRow == 'a' && userInfo != null && !TextUtils.isEmpty(userInfo.about)) {
+                        userInfoRow = rowCount++;
+                    } else if (kxRow == 'u' && user != null && username != null) {
+                        usernameRow = rowCount++;
+                    } else if (kxRow == 'b' && userInfo != null && userInfo.birthday != null) {
                         birthdayRow = rowCount++;
                     }
+                }
+                if (userInfo != null) {
                     if (userInfo.business_work_hours != null) {
                         bizHoursRow = rowCount++;
                     }

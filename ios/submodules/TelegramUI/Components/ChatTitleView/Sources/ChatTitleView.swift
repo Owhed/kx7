@@ -781,7 +781,23 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
     
     deinit {
         self.agentSettingsDisposable.dispose()
+        self.kxPulseTimer?.invalidate()
     }
+
+    // kx7: while music plays (and "gradients move with the music" is on) the gradient name is redrawn
+    private var kxPulseTimer: Timer?
+
+    private func kxStartPulse() {
+        self.kxPulseTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true, block: { [weak self] _ in
+            guard let self, KxTheme.isPulsing || self.kxWasPulsing, case .peer? = self.titleContent else {
+                return
+            }
+            self.kxWasPulsing = KxTheme.isPulsing
+            let titleContent = self.titleContent
+            self.titleContent = titleContent
+        })
+    }
+    private var kxWasPulsing = false
     
     private func observeAgentSettings() {
         // While the agent API is parked (`agentApiIsAvailable` false) the title keeps a bot's usual status, not a
@@ -843,6 +859,7 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
         self.button = HighlightTrackingButtonNode()
         
         super.init(frame: CGRect())
+        self.kxStartPulse()
         
         self.isAccessibilityElement = true
         self.accessibilityTraits = .header
