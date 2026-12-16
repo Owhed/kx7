@@ -73,7 +73,11 @@ public enum KxAccountBridge {
         if !UserDefaults.standard.bool(forKey: "kx7.discordDefaultsApplied") {
             UserDefaults.standard.set(true, forKey: "kx7.discordDefaultsApplied")
             self.applyDiscordStyle(completion: { _ in })
+        } else if !UserDefaults.standard.bool(forKey: "kx7.interfacePageApplied") {
+            // 1.1 colored only buttons: the color chosen there now covers the whole interface
+            self.applyDiscordStyle(onlyIfInUse: true, completion: { _ in })
         }
+        UserDefaults.standard.set(true, forKey: "kx7.interfacePageApplied")
         self.sync(upload: false, force: false, completion: nil)
         self.ensurePublicStyle()
         self.startPresenceTracking(context)
@@ -236,7 +240,7 @@ public enum KxAccountBridge {
 
     /// Discord desktop: a dark neutral theme without bubbles (messages as a list with names), the blurple accent and
     /// Discord's dark chat gray as the background. All through the app's own theme settings, so Appearance can undo it.
-    private static func applyDiscordStyle(completion: @escaping (String?) -> Void) {
+    private static func applyDiscordStyle(onlyIfInUse: Bool = false, completion: @escaping (String?) -> Void) {
         guard let context = self.context else {
             completion(MusicProText.localized("Sign in first", "Сначала войдите в аккаунт"))
             return
@@ -250,8 +254,15 @@ public enum KxAccountBridge {
             accent = KxTheme.argb(context.peerNameColors.get(PeerNameColor(rawValue: Int32(KxPublicStyle.ownColor)), dark: true).main)
         }
         KxTheme.resolvedAccent = accent
-        let discord = PresentationThemeAccentColor(index: 7701, baseColor: .preset, accentColor: accent, bubbleColors: [], wallpaper: .color(KxTheme.backgroundColor(accent: accent)))
+        // one index per background: colors are compared without their wallpaper (see KxPageTheme)
+        let discord = PresentationThemeAccentColor(index: 7701 + Int32(max(0, min(3, KxTheme.background))), baseColor: .preset, accentColor: KxTheme.controlColor(accent: accent), bubbleColors: [], wallpaper: .color(KxTheme.backgroundColor(accent: accent)))
         let _ = (updatePresentationThemeSettingsInteractively(accountManager: context.sharedContext.accountManager, { settings in
+            if onlyIfInUse {
+                let index = settings.themeSpecificAccentColors[neutralNight.index]?.index ?? 0
+                if settings.chatBubbleSettings.bubbleMode || !(7701 ... 7704).contains(index) {
+                    return settings
+                }
+            }
             var chatBubbleSettings = settings.chatBubbleSettings
             chatBubbleSettings.bubbleMode = false
             chatBubbleSettings.bubblelessTheme = neutralNight

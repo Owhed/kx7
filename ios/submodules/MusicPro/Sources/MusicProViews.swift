@@ -373,11 +373,12 @@ struct MusicProSettingsView: View {
                     }
                 }
                 Section(header: Text(mpText("Interface color", "Цвет интерфейса")), footer: Text(mpText(
-                    "The accent colors buttons, links, switches and icons. \"As my profile\" takes your profile color.",
-                    "Акцент красит кнопки, ссылки, переключатели и иконки. «Как профиль» берёт цвет вашего профиля."))) {
+                    "The accent colors buttons, links, switches and icons; the background colors chats, lists and settings. \"As my profile\" takes your profile color.",
+                    "Акцент красит кнопки, ссылки, переключатели и иконки, фон — чаты, списки и настройки. «Как профиль» берёт цвет вашего профиля."))) {
                     Picker(mpText("Accent", "Акцент"), selection: Binding(get: { self.uiAccentMode }, set: { value in
                         self.uiAccentMode = value
                         KxTheme.accentMode = value
+                        self.uiBackground = KxTheme.background
                         self.applyInterface()
                     })) {
                         Text("Discord").tag(KxTheme.accentDiscord)
@@ -411,7 +412,7 @@ struct MusicProSettingsView: View {
                         KxTheme.background = value
                         self.applyInterface()
                     })) {
-                        ForEach(0 ..< 3, id: \.self) { id in
+                        ForEach(0 ..< 4, id: \.self) { id in
                             Text(KxTheme.backgroundName(id)).tag(id)
                         }
                     }

@@ -3380,6 +3380,12 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                 } else {
                     headerSize.height += 2.0
                 }
+                // kx7: without a bubble a reply spans the text column, whatever the message's own width
+                let replyMaximumWidth = maximumNodeWidth - layoutConstants.text.bubbleInsets.left - layoutConstants.text.bubbleInsets.right - 6.0
+                var replyWidth = replyMaximumWidth
+                if bubbleStyle == .bubbleless, let bubblelessColumn {
+                    replyWidth = max(replyWidth, bubblelessColumn.width)
+                }
                 let sizeAndApply = replyInfoLayout(ChatMessageReplyInfoNode.Arguments(
                     presentationData: item.presentationData,
                     strings: item.presentationData.strings,
@@ -3393,16 +3399,16 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
                     isSummarized: isSummarized,
                     isLoading: replyIsLoading,
                     parentMessage: item.message,
-                    constrainedSize: CGSize(width: maximumNodeWidth - layoutConstants.text.bubbleInsets.left - layoutConstants.text.bubbleInsets.right - 6.0, height: CGFloat.greatestFiniteMagnitude),
+                    constrainedSize: CGSize(width: replyWidth, height: CGFloat.greatestFiniteMagnitude),
                     animationCache: item.controllerInteraction.presentationContext.animationCache,
                     animationRenderer: item.controllerInteraction.presentationContext.animationRenderer,
                     associatedData: item.associatedData,
                     bubbleStyle: bubbleStyle
                 ))
-                replyInfoSizeApply = (sizeAndApply.0, { realSize, synchronousLoads, animation in sizeAndApply.1(realSize, synchronousLoads, animation) })
+                replyInfoSizeApply = (CGSize(width: bubbleStyle == .bubbleless ? replyWidth : sizeAndApply.0.width, height: sizeAndApply.0.height), { realSize, synchronousLoads, animation in sizeAndApply.1(realSize, synchronousLoads, animation) })
                 
                 replyInfoOriginY = headerSize.height
-                headerSize.width = max(headerSize.width, replyInfoSizeApply.0.width + bubbleWidthInsets)
+                headerSize.width = max(headerSize.width, (bubbleStyle == .bubbleless ? min(sizeAndApply.0.width, replyMaximumWidth) : sizeAndApply.0.width) + bubbleWidthInsets)
                 headerSize.height += replyInfoSizeApply.0.height + 7.0
                 
                 if !headerSize.height.isZero {
@@ -5509,8 +5515,8 @@ public class ChatMessageBubbleItemNode: ChatMessageItemView, ChatMessagePreviewI
         
         var replyInfoFrame = CGRect(origin: CGPoint(x: contentOrigin.x + layoutConstants.text.bubbleInsets.left, y: layoutConstants.bubble.contentInsets.top + replyInfoOriginY), size: CGSize(width: backgroundFrame.width - layoutConstants.text.bubbleInsets.left - layoutConstants.text.bubbleInsets.right - 6.0, height: replyInfoSizeApply.0.height))
         if item.bubbleStyle == .bubbleless {
-            // Without a bubble to fill, a reply is as wide as what it quotes.
-            replyInfoFrame.size.width = min(replyInfoFrame.width, replyInfoSizeApply.0.width)
+            // kx7: as wide as the text column, not as what it quotes.
+            replyInfoFrame.size.width = replyInfoSizeApply.0.width
         }
         if item.bubbleStyle.isBubbleless, replyInfoSizeApply.0.height > 0.0 {
             bubblelessLiftParts.append(.block(replyInfoFrame))

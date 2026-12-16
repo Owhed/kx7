@@ -119,6 +119,7 @@ public final class KxDiscord {
     public static void applyDefaultsOnce() {
         try {
             if (prefs().getBoolean(KEY_DEFAULTS_APPLIED, false)) {
+                KxTheme.refreshAfterUpdate();
                 return;
             }
             prefs().edit().putBoolean(KEY_DEFAULTS_APPLIED, true).apply();

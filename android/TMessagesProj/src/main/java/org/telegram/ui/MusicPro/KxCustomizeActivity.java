@@ -523,8 +523,8 @@ public class KxCustomizeActivity extends UniversalFragment {
         }
         if (item.id == ID_UI_BACKGROUND || item.id == ID_UI_SAVED) {
             final boolean bg = item.id == ID_UI_BACKGROUND;
-            final CharSequence[] names = new CharSequence[3];
-            for (int i = 0; i < 3; i++) {
+            final CharSequence[] names = new CharSequence[bg ? 4 : 3];
+            for (int i = 0; i < names.length; i++) {
                 names[i] = bg ? backgroundName(i) : savedName(i);
             }
             final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
@@ -652,6 +652,8 @@ public class KxCustomizeActivity extends UniversalFragment {
                 return t("Black", "Чёрный");
             case KxTheme.BG_TINTED:
                 return t("Accent tint", "С оттенком акцента");
+            case KxTheme.BG_FULL:
+                return t("Full color", "Полностью в цвет");
             default:
                 return t("Discord grey", "Серый Discord");
         }

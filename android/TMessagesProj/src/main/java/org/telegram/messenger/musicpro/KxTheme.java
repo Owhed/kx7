@@ -33,12 +33,14 @@ public final class KxTheme {
     public static final int BG_DISCORD = 0;
     public static final int BG_BLACK = 1;
     public static final int BG_TINTED = 2;
+    public static final int BG_FULL = 3;
 
     public static final int SAVED_ACCENT = 0;
     public static final int SAVED_BLACK = 1;
     public static final int SAVED_TELEGRAM = 2;
 
     private static final int DISCORD_BLUE = 0xFF5865F2;
+    private static final int DISCORD_PAGE = 0xFF1A1A1E;
 
     /** Colors offered for "your own color". */
     public static final int[] PALETTE = {
@@ -69,7 +71,8 @@ public final class KxTheme {
     }
 
     public static int background() {
-        return prefs().getInt("background", BG_DISCORD);
+        // until chosen, an accent of another color tints the background too
+        return prefs().getInt("background", accentMode() == ACCENT_DISCORD ? BG_DISCORD : BG_TINTED);
     }
 
     public static int savedIcon() {
@@ -138,6 +141,29 @@ public final class KxTheme {
         return (original & 0xFF000000) | (c & 0x00FFFFFF);
     }
 
+    /** The page color: the accent's tint on near-black, or the accent itself, dark enough for white text. */
+    private static int page(int accent, int mode) {
+        if (mode != BG_FULL) {
+            return ColorUtils.blendARGB(0xFF141414, accent | 0xFF000000, 0.16f);
+        }
+        final float r = (accent >> 16) & 0xFF, g = (accent >> 8) & 0xFF, b = accent & 0xFF;
+        final float luma = Math.max(0.01f, (0.2126f * r + 0.7152f * g + 0.0722f * b) / 255f);
+        final float k = Math.min(0.6f, 0.2f / luma);
+        return 0xFF000000 | ((int) (r * k) << 16) | ((int) (g * k) << 8) | (int) (b * k);
+    }
+
+    /** Version 1.1 tinted the background only when asked: the accent chosen there now colors the interface too. */
+    public static void refreshAfterUpdate() {
+        if (prefs().getInt("theme_version", 1) >= 2) {
+            return;
+        }
+        prefs().edit().putInt("theme_version", 2).apply();
+        final Theme.ThemeInfo active = Theme.getActiveTheme();
+        if (isCustomized() && active != null && KxDiscord.THEME_NAME.equals(active.name)) {
+            apply();
+        }
+    }
+
     /** A dark grey of the theme (backgrounds, panels), recolored for the chosen background. */
     private static int background(int value, int accent, int mode) {
         final int a = value >>> 24;
@@ -149,7 +175,18 @@ public final class KxTheme {
             final float k = 0.45f;
             return 0xFF000000 | ((int) (r * k) << 16) | ((int) (g * k) << 8) | (int) (b * k);
         }
-        return ColorUtils.blendARGB(value, ColorUtils.blendARGB(accent, 0xFF000000, 0.75f), 0.35f) | 0xFF000000;
+        // the page in the accent's color; the other greys stay as much lighter or darker than it as they were
+        final int page = page(accent, mode);
+        final float d = lightness(value) - lightness(DISCORD_PAGE);
+        return (d >= 0 ? ColorUtils.blendARGB(page, 0xFFFFFFFF, Math.min(1f, d))
+                : ColorUtils.blendARGB(page, 0xFF000000, Math.min(1f, -d * 4f))) | 0xFF000000;
+    }
+
+    /** An opaque middle grey: secondary text and icons. */
+    private static boolean isGreyText(int value) {
+        final int r = (value >> 16) & 0xFF, g = (value >> 8) & 0xFF, b = value & 0xFF;
+        final float l = lightness(value);
+        return value >>> 24 == 0xFF && Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) <= 24 && l > 0.25f && l < 0.65f;
     }
 
     /** Builds the recolored theme and makes it the current day and night theme. */
@@ -158,6 +195,10 @@ public final class KxTheme {
             final int accent = accent();
             final int bg = background();
             final int saved = savedIcon();
+            // buttons, links and names: lighter on a page of the accent's own color, where they would not be seen
+            final int control = bg == BG_FULL ? ColorUtils.blendARGB(accent, 0xFFFFFFFF, 0.45f) : accent;
+            // grey text would fade on such a page
+            final int page = page(accent, bg);
             final File file = new File(ApplicationLoader.applicationContext.getCacheDir(), KxDiscord.THEME_NAME + ".attheme");
             final StringBuilder out = new StringBuilder();
             try (BufferedReader in = new BufferedReader(new InputStreamReader(
@@ -192,9 +233,13 @@ public final class KxTheme {
                             }
                         }
                         if (isAccent) {
-                            value = shade(accent, value);
+                            value = shade(control, value);
                         } else if (bg != BG_DISCORD) {
+                            final int before = value;
                             value = background(value, accent, bg);
+                            if (bg == BG_FULL && value == before && isGreyText(value)) {
+                                value = ColorUtils.blendARGB(page, 0xFFFFFFFF, 0.65f);
+                            }
                         }
                     }
                     out.append(key).append('=').append(value).append('\n');

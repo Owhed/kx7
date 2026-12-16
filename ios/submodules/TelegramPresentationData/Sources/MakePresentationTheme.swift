@@ -226,5 +226,10 @@ public func makeBubblelessPresentationTheme(mediaBox: MediaBox, themeSettings: P
     // The recolouring replaces every service colour the plain page shows, so no service colour is derived from a
     // wallpaper here.
     let theme = makePresentationTheme(mediaBox: mediaBox, themeReference: reference, baseTheme: preferredBaseTheme, accentColor: colors?.colorFor(baseTheme: preferredBaseTheme ?? .day), bubbleColors: bubbleColors, wallpaper: wallpaper, baseColor: colors?.baseColor, serviceBackgroundColor: nil) ?? defaultPresentationTheme
-    return bubblelessPresentationTheme(theme)
+    let bubblelessTheme = bubblelessPresentationTheme(theme)
+    // kx7: the page color chosen in kx7's settings colors the whole interface
+    if reference == .builtin(.neutralNight), let colors, kxInterfaceAccentIndices.contains(colors.index), case let .color(page)? = colors.wallpaper {
+        return kxInterfaceTheme(bubblelessTheme, page: page)
+    }
+    return bubblelessTheme
 }

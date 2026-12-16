@@ -31,9 +31,15 @@ public enum KxTheme {
         set { UserDefaults.standard.set(Int(newValue), forKey: "kx7.uiAccentColor") }
     }
 
-    /// 0 Discord grey, 1 black, 2 tinted with the accent.
+    /// 0 Discord grey, 1 black, 2 tinted with the accent, 3 the accent itself. Until chosen, an accent of another color
+    /// tints the background too.
     public static var background: Int {
-        get { return UserDefaults.standard.integer(forKey: "kx7.uiBackground") }
+        get {
+            if let value = UserDefaults.standard.object(forKey: "kx7.uiBackground") as? Int {
+                return value
+            }
+            return self.accentMode == self.accentDiscord ? 0 : 2
+        }
         set { UserDefaults.standard.set(newValue, forKey: "kx7.uiBackground") }
     }
 
@@ -114,6 +120,7 @@ public enum KxTheme {
         switch value {
         case 1: return mpText("Black", "Чёрный")
         case 2: return mpText("Accent tint", "С оттенком акцента")
+        case 3: return mpText("Full color", "Полностью в цвет")
         default: return mpText("Discord grey", "Серый Discord")
         }
     }
@@ -124,12 +131,26 @@ public enum KxTheme {
         case 1:
             return 0x000000
         case 2:
-            let r = (accent >> 16) & 0xFF, g = (accent >> 8) & 0xFF, b = accent & 0xFF
-            let mix: (UInt32, UInt32) -> UInt32 = { c, base in (c * 20 + base * 80) / 100 }
-            return (mix(r / 4, 0x1A) << 16) | (mix(g / 4, 0x1A) << 8) | mix(b / 4, 0x1E)
+            let mix: (UInt32) -> UInt32 = { shift in (((accent >> shift) & 0xFF) * 16 + 0x14 * 84) / 100 }
+            return (mix(16) << 16) | (mix(8) << 8) | mix(0)
+        case 3:
+            // the color itself, dark enough for white text
+            let r = Double((accent >> 16) & 0xFF), g = Double((accent >> 8) & 0xFF), b = Double(accent & 0xFF)
+            let luma = max(0.01, (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255.0)
+            let k = min(0.6, 0.2 / luma)
+            return (UInt32(r * k) << 16) | (UInt32(g * k) << 8) | UInt32(b * k)
         default:
             return 0x1A1A1E
         }
+    }
+
+    /// The color of buttons and links: lighter on a page of the accent's own color, where it would not be seen.
+    public static func controlColor(accent: UInt32) -> UInt32 {
+        guard self.background == 3 else {
+            return accent
+        }
+        let mix: (UInt32) -> UInt32 = { shift in (((accent >> shift) & 0xFF) * 55 + 0xFF * 45) / 100 }
+        return 0xFF000000 | (mix(16) << 16) | (mix(8) << 8) | mix(0)
     }
 
     public static func uiColor(_ argb: UInt32) -> UIColor {
