@@ -24,6 +24,8 @@ public enum KxAccountBridge {
 
     public static func attach(context: AccountContext) {
         self.context = context
+        // kx7's screens follow Telegram's language
+        KxLanguage.telegramLanguage = context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode
         MusicProHooks.currentOwner = {
             return KxAccountBridge.context?.account.peerId.id._internalGetInt64Value() ?? 0
         }

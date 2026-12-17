@@ -40,6 +40,7 @@ public class MusicProSettingsActivity extends UniversalFragment {
     private static final int ID_BATTERY = 14;
     private static final int ID_NOTIFY_PERMISSION = 15;
     private static final int ID_NOTIFY_CHECK = 16;
+    private static final int ID_LANGUAGE = 17;
 
     private static final int[] SLEEP_MINUTES = {15, 30, 45, 60, 90, 120};
 
@@ -85,7 +86,10 @@ public class MusicProSettingsActivity extends UniversalFragment {
         final boolean enabled = ProMode.isEnabled();
 
         items.add(UItem.asButton(ID_CUSTOMIZE, R.drawable.msg_palette, t("Customization", "Кастомизация")));
-        items.add(UItem.asShadow(null));
+        items.add(UItem.asButton(ID_LANGUAGE, R.drawable.msg2_language, t("kx7 language", "Язык kx7"),
+                org.telegram.messenger.musicpro.MusicProText.languageName(org.telegram.messenger.musicpro.MusicProText.languageChoice())));
+        items.add(UItem.asShadow(t("The language of kx7's own screens and settings. Telegram's texts follow Telegram's language.",
+                "Язык экранов и настроек kx7. Тексты Telegram идут по языку Telegram.")));
 
         items.add(UItem.asHeader(t("Notifications", "Уведомления")));
         items.add(UItem.asCheck(ID_KEEP_ALIVE, t("Receive messages in the background", "Получать сообщения в фоне")).setChecked(KxKeepAlive.isEnabled()));
@@ -157,6 +161,20 @@ public class MusicProSettingsActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_LANGUAGE: {
+                final CharSequence[] names = new CharSequence[3];
+                for (int i = 0; i < 3; i++) {
+                    names[i] = org.telegram.messenger.musicpro.MusicProText.languageName(i);
+                }
+                final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+                builder.setTitle(t("kx7 language", "Язык kx7"));
+                builder.setItems(names, (d, which) -> {
+                    org.telegram.messenger.musicpro.MusicProText.setLanguageChoice(which);
+                    listView.adapter.update(true);
+                });
+                showDialog(builder.create());
+                return;
+            }
             case ID_ENABLED:
                 ProMode.setEnabled(!ProMode.isEnabled());
                 NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.premiumStatusChangedGlobal);

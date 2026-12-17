@@ -10,7 +10,37 @@ public final class MusicProText {
     private MusicProText() {
     }
 
+    /** kx7's language: 0 as Telegram's, 1 English, 2 Russian. */
+    public static int languageChoice() {
+        try {
+            return org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("musicpro", android.content.Context.MODE_PRIVATE).getInt("kx_language", 0);
+        } catch (Throwable ignore) {
+            return 0;
+        }
+    }
+
+    public static void setLanguageChoice(int value) {
+        org.telegram.messenger.ApplicationLoader.applicationContext.getSharedPreferences("musicpro", android.content.Context.MODE_PRIVATE).edit().putInt("kx_language", value).apply();
+    }
+
+    public static String languageName(int value) {
+        switch (value) {
+            case 1:
+                return "English";
+            case 2:
+                return "Русский";
+            default:
+                return t("As in Telegram", "Как в Telegram");
+        }
+    }
+
     public static boolean isRussian() {
+        final int choice = languageChoice();
+        if (choice == 1) {
+            return false;
+        } else if (choice == 2) {
+            return true;
+        }
         Locale locale = null;
         try {
             locale = LocaleController.getInstance().getCurrentLocale();

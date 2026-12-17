@@ -4,8 +4,7 @@ import UIKit
 
 /// Russian when the phone's first language is Russian-family, otherwise English.
 func mpText(_ en: String, _ ru: String) -> String {
-    let lang = Locale.preferredLanguages.first?.prefix(2).lowercased() ?? "en"
-    return ["ru", "uk", "be", "kk"].contains(lang) ? ru : en
+    return KxLanguage.isRussian ? ru : en
 }
 
 func mpDuration(_ ms: Int64) -> String {
@@ -195,6 +194,19 @@ struct MusicStatsView: View {
                         "Статистика привязана к аккаунту, в который вы вошли. Считается только время, когда трек реально играет: пауза и загрузка не учитываются. Прослушивание засчитывается через 30 секунд. Нажмите на карточку, чтобы увидеть её топ треков."))
                 }
 
+                Section {
+                    Button(action: {
+                        KxWrapped.share(snapshot: self.model.snapshot, periodTitle: periodName(self.model.topPeriod), period: self.model.topPeriod.rawValue)
+                    }) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "square.and.arrow.up")
+                            Text(mpText("Share my music summary", "Поделиться итогами музыки"))
+                        }
+                    }
+                } footer: {
+                    Text(mpText("A picture with your time, top artists and tracks for the selected card, for a chat or a story.", "Картинка с вашим временем, топом исполнителей и треков за выбранный период: для чата или сторис."))
+                }
+
                 Section(header: Text(mpText("Last 7 days", "Последние 7 дней"))) {
                     WeekBars(values: self.model.snapshot.lastWeekMs, days: self.model.snapshot.lastWeekDays, colors: [cardGradients[0][0], cardGradients[1][0]])
                 }
@@ -333,6 +345,7 @@ struct MusicProSettingsView: View {
     @State private var layoutFriends = KxTheme.friendsRow
     @State private var layoutFriendsBelow = KxTheme.friendsBelowFolders
     @State private var profileOrder = KxTheme.profileOrder
+    @State private var language = KxLanguage.choice
 
     private func applyInterface() {
         MusicProHooks.applyDiscordStyle?({ error in
@@ -358,6 +371,18 @@ struct MusicProSettingsView: View {
     var body: some View {
         NavigationView {
             List {
+                Section(header: Text(mpText("kx7 language", "Язык kx7")), footer: Text(mpText(
+                    "The language of kx7's own screens and settings. Telegram's texts follow Telegram's language.",
+                    "Язык экранов и настроек kx7. Тексты Telegram идут по языку Telegram."))) {
+                    Picker(mpText("Language", "Язык"), selection: Binding(get: { self.language }, set: { value in
+                        self.language = value
+                        KxLanguage.choice = value
+                    })) {
+                        ForEach(0 ..< 3, id: \.self) { id in
+                            Text(KxLanguage.name(id)).tag(id)
+                        }
+                    }
+                }
                 Section(header: Text(mpText("Discord style", "Стиль Discord")), footer: Text(mpText(
                     "On by default: a dark gray theme, messages as a list with names instead of bubbles, the blurple accent. Another look: Settings > Appearance.",
                     "Включено по умолчанию: тёмно-серая тема, сообщения списком с именами вместо пузырей, фирменный сине-фиолетовый цвет. Другой вид: Настройки → Оформление."))) {
