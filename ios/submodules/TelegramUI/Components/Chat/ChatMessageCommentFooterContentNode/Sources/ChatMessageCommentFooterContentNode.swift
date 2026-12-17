@@ -642,7 +642,15 @@ public final class ChatMessageCommentFooterContentNode: ChatMessageBubbleContent
     override public func tapActionAtPoint(_ point: CGPoint, gesture: TapLongTapOrDoubleTapGesture, isEstimating: Bool) -> ChatMessageBubbleContentTapAction {
         if let glassView = self.glassView {
             if glassView.frame.contains(point) {
-                return ChatMessageBubbleContentTapAction(content: .ignore)
+                // kx7: the message's own tap opens the comments; a control inside the glass never got the touch
+                if self.glassControl?.isEnabled == false {
+                    return ChatMessageBubbleContentTapAction(content: .ignore)
+                }
+                return ChatMessageBubbleContentTapAction(content: .custom({ [weak self] in
+                    self?.glassControlHighlighted()
+                    self?.glassControlUnhighlighted()
+                    self?.buttonPressed()
+                }))
             }
             return ChatMessageBubbleContentTapAction(content: .none)
         }
@@ -653,10 +661,8 @@ public final class ChatMessageCommentFooterContentNode: ChatMessageBubbleContent
     }
     
     override public func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        if let glassView = self.glassView, let glassControl = self.glassControl {
-            if glassControl.isEnabled && glassView.frame.contains(point) {
-                return glassControl
-            }
+        if self.glassView != nil {
+            // kx7: touches go to the message, whose tap opens the comments (`tapActionAtPoint`)
             return nil
         }
         if self.buttonNode.isUserInteractionEnabled && self.buttonNode.frame.contains(point) {
