@@ -5,6 +5,7 @@ import static org.telegram.messenger.musicpro.MusicProText.t;
 import android.content.Context;
 import android.view.View;
 
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
@@ -41,6 +42,33 @@ public class MusicProSettingsActivity extends UniversalFragment {
     private static final int ID_NOTIFY_PERMISSION = 15;
     private static final int ID_NOTIFY_CHECK = 16;
     private static final int ID_LANGUAGE = 17;
+    private static final int ID_WHATS_NEW_OK = 18;
+    private static final int ID_CONFIRM_CALLS = 19;
+    private static final int ID_HIDE_PHONE = 20;
+    private static final int ID_HIDE_TYPING = 21;
+
+    private static final String WHATS_NEW_VERSION = "1.3";
+
+    private static String whatsNew() {
+        return t("• Ready-made looks and up to 6 of your own, «Surprise me», «Color of the day», «Black at night» and look codes to share your colors with friends (they work between Android and iPhone)\n"
+                        + "• Music: a daily goal with a notification when it is reached, «Week in music» on Mondays and «Month in music» on the 1st, a streak reminder at 20:00, new record notifications, 20 achievements to share as pictures, a calendar of the last 5 weeks, half a year as a grid of days, when you listen and what kind of listener you are, this year by month, listening by day of the week, «New this week», records, recently played tracks, forgotten favorites, an artist's tracks on tap, a quiz with «Who performs it?» questions, colors for the shared pictures, this week against the last one, your top as text, removing a track played by accident, export as a table (CSV), «My year in music» a sleep timer «When this track ends» and a daily time limit for kx7\n"
+                        + "• New profile decorations: 6 avatar frames, 9 profile backgrounds, 8 nameplates, 6 name gradients and the «Bubbles», «Music notes», «Fireflies», «Rain» and «Starry sky» effects\n"
+                        + "• A font for your chat list title and a greeting by the time of day («Good morning, Name»); 6 new chat wallpapers\n"
+                        + "• The kx7 Music widget for the home screen: today's listening, the goal and the streak, in 4 styles\n"
+                        + "• The column: icon shape, hide muted chats, unread chats first, unread counts; «Hide stories»; the playing song in the bottom panel; tap your photo there for «Do not disturb», quiet hours at night or a custom status\n"
+                        + "• «Ask before calling», against calls by accident; «Hide my number in Settings» for screenshots; «Don't show that I'm typing»",
+                "• Готовые образы и до 6 своих, «Удиви меня», «Цвет дня», «Чёрный фон ночью» и коды образа, чтобы делиться цветами с друзьями (работают между Android и iPhone)\n"
+                        + "• Музыка: цель на день с уведомлением, когда она взята, «Итоги недели» по понедельникам и «Итоги месяца» первого числа, напоминание о серии в 20:00, уведомления о новых рекордах, 20 достижений с картинками, чтобы делиться, календарь за 5 недель, полгода сеткой дней, когда вы слушаете и какой вы слушатель, год по месяцам, музыка по дням недели, «Новое за неделю», рекорды, недавно игравшие треки, забытые любимые, треки исполнителя по нажатию, викторина с вопросами «Кто исполняет?», цвета картинок, неделя к неделе, топ текстом, удаление случайно включённого трека, выгрузка таблицей (CSV), «Мой год в музыке» таймер сна «Когда закончится этот трек» и лимит времени в kx7 на день\n"
+                        + "• Новые украшения профиля: 6 рамок аватарки, 9 фонов профиля, 8 плашек имени, 6 градиентов ника и эффекты «Пузыри», «Ноты», «Светлячки», «Дождь» и «Звёздное небо»\n"
+                        + "• Шрифт для своего заголовка списка чатов и приветствие по времени суток («Доброе утро, Имя»); 6 новых обоев для чатов\n"
+                        + "• Виджет kx7 Music на главный экран: сколько слушали сегодня, цель и дни подряд, в 4 стилях\n"
+                        + "• Колонка: форма иконок, скрыть заглушённые, непрочитанные первыми, число непрочитанных; «Скрыть истории»; играющий трек в нижней панели; нажмите на своё фото там — статус «Не беспокоить», тихие часы ночью или свой статус\n"
+                        + "• «Спрашивать перед звонком», чтобы не позвонить случайно; «Скрывать мой номер» для скриншотов; «Не показывать, что я печатаю»");
+    }
+
+    private static boolean whatsNewSeen() {
+        return WHATS_NEW_VERSION.equals(ApplicationLoader.applicationContext.getSharedPreferences("musicpro", Context.MODE_PRIVATE).getString("kx_whats_new_seen", ""));
+    }
 
     private static final int[] SLEEP_MINUTES = {15, 30, 45, 60, 90, 120};
 
@@ -78,12 +106,18 @@ public class MusicProSettingsActivity extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        return "kx7 Settings";
+        return t("kx7 Settings", "Настройки kx7");
     }
 
     @Override
     protected void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
         final boolean enabled = ProMode.isEnabled();
+
+        if (!whatsNewSeen()) {
+            items.add(UItem.asHeader(t("New in kx7 ", "Новое в kx7 ") + WHATS_NEW_VERSION));
+            items.add(UItem.asButton(ID_WHATS_NEW_OK, R.drawable.msg_check_s, t("Got it", "Понятно")));
+            items.add(UItem.asShadow(whatsNew()));
+        }
 
         items.add(UItem.asButton(ID_CUSTOMIZE, R.drawable.msg_palette, t("Customization", "Кастомизация")));
         items.add(UItem.asButton(ID_LANGUAGE, R.drawable.msg2_language, t("kx7 language", "Язык kx7"),
@@ -113,7 +147,7 @@ public class MusicProSettingsActivity extends UniversalFragment {
         items.add(UItem.asButton(ID_INTERNET_MUSIC, R.drawable.msg_search, t("Music from the internet", "Музыка из интернета")));
         final int left = SleepTimer.minutesLeft();
         items.add(UItem.asButton(ID_SLEEP_TIMER, R.drawable.msg_mute, t("Sleep timer", "Таймер сна"),
-                left > 0 ? left + t(" min left", " мин осталось") : t("Off", "Выкл.")));
+                SleepTimer.isEndOfTrack() ? t("End of the track", "До конца трека") : left > 0 ? left + t(" min left", " мин осталось") : t("Off", "Выкл.")));
         items.add(UItem.asCheck(ID_MUSIC_TAB_FIRST, t("Music tab first in search", "Вкладка «Музыка» первой в поиске")).setChecked(ProMode.musicTabFirst()));
         items.add(UItem.asCheck(ID_SEARCH_ARCHIVE, t("Search music in archived chats too", "Искать музыку и в архиве")).setChecked(ProMode.musicSearchIncludesArchive()));
         items.add(UItem.asCheck(ID_LOCAL_RESULTS, t("Show tracks from the device cache", "Показывать треки из кэша на телефоне")).setChecked(ProMode.musicLocalResults()));
@@ -133,6 +167,9 @@ public class MusicProSettingsActivity extends UniversalFragment {
 
         items.add(UItem.asHeader(t("Interface", "Интерфейс")));
         items.add(UItem.asCheck(ID_PROFILE_DESIGN, t("New profile design", "Новый дизайн профиля")).setChecked(SharedConfig.profileNewDesign));
+        items.add(UItem.asCheck(ID_CONFIRM_CALLS, t("Ask before calling", "Спрашивать перед звонком")).setChecked(org.telegram.messenger.musicpro.KxDiscord.confirmCalls()));
+        items.add(UItem.asCheck(ID_HIDE_PHONE, t("Hide my number in Settings", "Скрывать мой номер в настройках")).setChecked(org.telegram.messenger.musicpro.KxDiscord.hidePhone()));
+        items.add(UItem.asCheck(ID_HIDE_TYPING, t("Don't show that I'm typing", "Не показывать, что я печатаю")).setChecked(org.telegram.messenger.musicpro.KxDiscord.hideTyping()));
         items.add(UItem.asButton(ID_DEBUG_MENU, R.drawable.msg_settings_old, t("Hidden settings", "Скрытые настройки")));
         items.add(UItem.asShadow(t(
                 "Hidden settings include Telegram's experimental switches. Change them only if you know what they do.",
@@ -140,16 +177,21 @@ public class MusicProSettingsActivity extends UniversalFragment {
     }
 
     private void showSleepTimerPicker() {
-        final CharSequence[] labels = new CharSequence[SLEEP_MINUTES.length + 1];
+        final CharSequence[] labels = new CharSequence[SLEEP_MINUTES.length + 2];
         for (int i = 0; i < SLEEP_MINUTES.length; i++) {
             labels[i] = SLEEP_MINUTES[i] + t(" min", " мин");
         }
-        labels[SLEEP_MINUTES.length] = t("Turn off", "Выключить");
+        labels[SLEEP_MINUTES.length] = t("When this track ends", "Когда закончится этот трек");
+        labels[SLEEP_MINUTES.length + 1] = t("Turn off", "Выключить");
         final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
         builder.setTitle(t("Pause music in…", "Поставить музыку на паузу через…"));
         builder.setItems(labels, (dialog, which) -> {
             if (which < SLEEP_MINUTES.length) {
                 SleepTimer.start(SLEEP_MINUTES[which]);
+            } else if (which == SLEEP_MINUTES.length) {
+                if (!SleepTimer.startEndOfTrack()) {
+                    org.telegram.ui.Components.BulletinFactory.of(this).createSimpleBulletin(R.raw.info, t("Nothing is playing in Telegram's player.", "В плеере Telegram сейчас ничего не играет.")).show();
+                }
             } else {
                 SleepTimer.cancel();
             }
@@ -161,6 +203,22 @@ public class MusicProSettingsActivity extends UniversalFragment {
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
         switch (item.id) {
+            case ID_HIDE_PHONE:
+                org.telegram.messenger.musicpro.KxDiscord.setHidePhone(!org.telegram.messenger.musicpro.KxDiscord.hidePhone());
+                listView.adapter.update(true);
+                return;
+            case ID_HIDE_TYPING:
+                org.telegram.messenger.musicpro.KxDiscord.setHideTyping(!org.telegram.messenger.musicpro.KxDiscord.hideTyping());
+                listView.adapter.update(true);
+                return;
+            case ID_CONFIRM_CALLS:
+                org.telegram.messenger.musicpro.KxDiscord.setConfirmCalls(!org.telegram.messenger.musicpro.KxDiscord.confirmCalls());
+                listView.adapter.update(true);
+                return;
+            case ID_WHATS_NEW_OK:
+                ApplicationLoader.applicationContext.getSharedPreferences("musicpro", Context.MODE_PRIVATE).edit().putString("kx_whats_new_seen", WHATS_NEW_VERSION).apply();
+                listView.adapter.update(true);
+                return;
             case ID_LANGUAGE: {
                 final CharSequence[] names = new CharSequence[3];
                 for (int i = 0; i < 3; i++) {

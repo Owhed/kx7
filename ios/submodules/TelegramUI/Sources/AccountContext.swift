@@ -34,6 +34,8 @@ import MetalEngine
 import MessageWidget
 import ChatListV2Model
 import SettingsModel
+import MusicPro
+import LocalizedPeerData
 
 private final class DeviceSpecificContactImportContext {
     let disposable = MetaDisposable()
@@ -1063,6 +1065,25 @@ public final class AccountContextImpl: AccountContext {
     }
     
     public func requestCall(peerId: EnginePeer.Id, isVideo: Bool, completion: @escaping () -> Void) {
+        // kx7 "Ask before calling"
+        if KxPrivacy.confirmCalls {
+            let _ = (self.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: peerId))
+            |> deliverOnMainQueue).start(next: { [weak self] peer in
+                guard let strongSelf = self else {
+                    return
+                }
+                let presentationData = strongSelf.sharedContext.currentPresentationData.with { $0 }
+                let name = peer?.compactDisplayTitle ?? ""
+                strongSelf.sharedContext.mainWindow?.present(textAlertController(context: strongSelf, title: nil, text: KxPrivacy.confirmCallTitle(name: name, isVideo: isVideo), actions: [TextAlertAction(type: .genericAction, title: presentationData.strings.Common_Cancel, action: {}), TextAlertAction(type: .defaultAction, title: KxPrivacy.callButtonTitle, action: {
+                    self?.kxRequestCallNow(peerId: peerId, isVideo: isVideo, completion: completion)
+                })]), on: .root)
+            })
+            return
+        }
+        self.kxRequestCallNow(peerId: peerId, isVideo: isVideo, completion: completion)
+    }
+
+    private func kxRequestCallNow(peerId: EnginePeer.Id, isVideo: Bool, completion: @escaping () -> Void) {
         guard let callResult = self.sharedContext.callManager?.requestCall(context: self, peerId: peerId, isVideo: isVideo, endCurrentIfAny: false) else {
             return
         }

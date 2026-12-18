@@ -89,13 +89,153 @@ public final class KxTheme {
     }
 
     public static void setBackground(int value) {
-        prefs().edit().putInt("background", value).apply();
+        prefs().edit().putInt("background", value).putInt("night_saved_bg", -1).apply();
         apply();
+    }
+
+    /** "Black at night": from 22:00 to 7:00 the background is black, then yours comes back (checked when kx7 opens). */
+    public static boolean nightBlack() {
+        return prefs().getBoolean("night_black", false);
+    }
+
+    public static void setNightBlack(boolean value) {
+        prefs().edit().putBoolean("night_black", value).apply();
+        if (!value) {
+            final int saved = prefs().getInt("night_saved_bg", -1);
+            if (saved >= 0) {
+                prefs().edit().putInt("background", saved).putInt("night_saved_bg", -1).apply();
+                apply();
+            }
+        } else if (nightBlackChange()) {
+            apply();
+        }
+    }
+
+    /** Switches the stored background for the time of day; true when it changed. */
+    private static boolean nightBlackChange() {
+        final int saved = prefs().getInt("night_saved_bg", -1);
+        final int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        final boolean night = nightBlack() && (hour >= 22 || hour < 7);
+        if (night && saved < 0 && background() != BG_BLACK) {
+            prefs().edit().putInt("night_saved_bg", background()).putInt("background", BG_BLACK).apply();
+            return true;
+        }
+        if (!night && saved >= 0) {
+            prefs().edit().putInt("background", saved).putInt("night_saved_bg", -1).apply();
+            return true;
+        }
+        return false;
     }
 
     public static void setSavedIcon(int value) {
         prefs().edit().putInt("saved_icon", value).apply();
         apply();
+    }
+
+    /** Ready-made looks: English and Russian name, accent (0 means Discord's), background. */
+    public static final String[][] LOOK_NAMES = {
+            {"Discord", "Discord"}, {"Midnight", "Полночь"}, {"Crimson", "Багровый"}, {"Ocean", "Океан"},
+            {"Forest", "Лес"}, {"Sunset", "Закат"}, {"Sakura", "Сакура"}, {"Amethyst", "Аметист"},
+            {"Gold", "Золото"}, {"Mono", "Моно"}, {"Mint", "Мята"}, {"Navy", "Тёмно-синий"},
+            {"Cyberpunk", "Киберпанк"}, {"Coffee", "Кофе"}, {"Lavender", "Лаванда"}, {"Lime", "Лайм"},
+            {"Arctic", "Арктика"}, {"Ruby", "Рубин"}, {"Peach", "Персик"}, {"Deep teal", "Морская глубина"},
+    };
+    public static final int[] LOOK_ACCENTS = {
+            0, 0xFF6366F1, 0xFFEF4444, 0xFF0EA5E9, 0xFF22C55E, 0xFFF97316,
+            0xFFEC4899, 0xFFA855F7, 0xFFEAB308, 0xFF9CA3AF, 0xFF14B8A6, 0xFF1E3A8A,
+            0xFFFF2A6D, 0xFF8B5E3C, 0xFFB794F4, 0xFF84CC16,
+            0xFF7DD3FC, 0xFFBE123C, 0xFFFB923C, 0xFF0F766E,
+    };
+    public static final int[] LOOK_BACKGROUNDS = {
+            BG_DISCORD, BG_BLACK, BG_FULL, BG_TINTED, BG_TINTED, BG_FULL,
+            BG_TINTED, BG_FULL, BG_BLACK, BG_BLACK, BG_TINTED, BG_FULL,
+            BG_FULL, BG_TINTED, BG_TINTED, BG_BLACK,
+            BG_TINTED, BG_BLACK, BG_TINTED, BG_FULL,
+    };
+
+    /** Accent, background and Saved Messages icon at once, applied once. */
+    public static void setLook(int mode, int color, int background, int saved) {
+        prefs().edit()
+                .putInt("accent_mode", mode)
+                .putInt("accent_color", color | 0xFF000000)
+                .putInt("background", background).putInt("night_saved_bg", -1)
+                .putInt("saved_icon", saved)
+                .apply();
+        apply();
+    }
+
+    public static void applyLook(int index) {
+        final int color = LOOK_ACCENTS[index];
+        setLook(color == 0 ? ACCENT_DISCORD : ACCENT_CUSTOM, color == 0 ? DISCORD_BLUE : color, LOOK_BACKGROUNDS[index], savedIcon());
+    }
+
+    /** A random color from the palette and a random background. */
+    public static void surprise() {
+        final java.util.Random random = new java.util.Random();
+        setLook(ACCENT_CUSTOM, PALETTE[random.nextInt(PALETTE.length)], 1 + random.nextInt(3), savedIcon());
+    }
+
+    /**
+     * The current look as a short code that kx7 on Android and iPhone understands:
+     * "KX7:" + accent mode + RRGGBB + background + Saved Messages icon, for example KX7:2EF444430.
+     */
+    public static String lookCode() {
+        return String.format(java.util.Locale.US, "KX7:%d%06X%d%d", accentMode(), customColor() & 0xFFFFFF, background(), savedIcon());
+    }
+
+    /** Applies a code made by {@link #lookCode()}; false if the text holds none. */
+    public static boolean applyLookCode(String text) {
+        if (text == null) {
+            return false;
+        }
+        final java.util.regex.Matcher m = java.util.regex.Pattern.compile("KX7:([0-2])([0-9A-Fa-f]{6})([0-3])([0-2])").matcher(text.replaceAll("\\s", "").toUpperCase(java.util.Locale.US));
+        if (!m.find()) {
+            return false;
+        }
+        setLook(Integer.parseInt(m.group(1)), (int) Long.parseLong(m.group(2), 16), Integer.parseInt(m.group(3)), Integer.parseInt(m.group(4)));
+        return true;
+    }
+
+    /** "My looks": up to 6 saved look codes, newest last. */
+    public static java.util.ArrayList<String> myLooks() {
+        final java.util.ArrayList<String> result = new java.util.ArrayList<>();
+        final String stored = prefs().getString("my_looks", "");
+        for (String code : stored.split(",")) {
+            if (code.matches("KX7:[0-2][0-9A-F]{6}[0-3][0-2]")) {
+                result.add(code);
+            }
+        }
+        return result;
+    }
+
+    /** Saves the current look; false when it is saved already. The oldest goes when there are 6. */
+    public static boolean saveMyLook() {
+        final java.util.ArrayList<String> looks = myLooks();
+        final String code = lookCode();
+        if (looks.contains(code)) {
+            return false;
+        }
+        looks.add(code);
+        while (looks.size() > 6) {
+            looks.remove(0);
+        }
+        prefs().edit().putString("my_looks", android.text.TextUtils.join(",", looks)).apply();
+        return true;
+    }
+
+    public static void removeMyLook(String code) {
+        final java.util.ArrayList<String> looks = myLooks();
+        looks.remove(code);
+        prefs().edit().putString("my_looks", android.text.TextUtils.join(",", looks)).apply();
+    }
+
+    /** The accent a look code shows, for its swatch. */
+    public static int lookCodeColor(String code) {
+        try {
+            return code.charAt(4) == '0' ? DISCORD_BLUE : 0xFF000000 | Integer.parseInt(code.substring(5, 11), 16);
+        } catch (Exception e) {
+            return DISCORD_BLUE;
+        }
     }
 
     public static void setMusicReactive(boolean value) {
@@ -153,7 +293,56 @@ public final class KxTheme {
     }
 
     /** Version 1.1 tinted the background only when asked: the accent chosen there now colors the interface too. */
+    /** "Color of the day": a new accent from the palette every day. */
+    public static boolean dailyColor() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("daily_color", false);
+    }
+
+    public static void setDailyColor(boolean value) {
+        prefs().edit().putBoolean("daily_color", value).putInt("daily_day", 0).apply();
+        if (value) {
+            applyDailyColorIfNeeded();
+        }
+    }
+
+    /** Today's color: the same for everybody on a given day, one of the first 18 (bright) colors of the palette. */
+    public static int colorOfTheDay() {
+        final java.util.Calendar c = java.util.Calendar.getInstance();
+        final int day = c.get(java.util.Calendar.YEAR) * 400 + c.get(java.util.Calendar.DAY_OF_YEAR);
+        return PALETTE[(day * 7) % 18];
+    }
+
+    /** At start: "Color of the day" and "Black at night". */
+    public static void applyDailyColorIfNeeded() {
+        final boolean nightChanged = nightBlackChange();
+        if (!dailyColor()) {
+            if (nightChanged) {
+                applyIfKxTheme();
+            }
+            return;
+        }
+        final java.util.Calendar c = java.util.Calendar.getInstance();
+        final int today = c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR);
+        if (prefs().getInt("daily_day", 0) == today) {
+            if (nightChanged) {
+                applyIfKxTheme();
+            }
+            return;
+        }
+        prefs().edit().putInt("daily_day", today).putInt("accent_mode", ACCENT_CUSTOM).putInt("accent_color", colorOfTheDay()).apply();
+        applyIfKxTheme();
+    }
+
+    /** Rebuilds the kx7 theme only while it is in use: a theme picked in Appearance stays. */
+    private static void applyIfKxTheme() {
+        final Theme.ThemeInfo active = Theme.getActiveTheme();
+        if (active != null && KxDiscord.THEME_NAME.equals(active.name)) {
+            apply();
+        }
+    }
+
     public static void refreshAfterUpdate() {
+        applyDailyColorIfNeeded();
         if (prefs().getInt("theme_version", 1) >= 2) {
             return;
         }

@@ -2060,6 +2060,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 self.storiesReady.set(.single(true))
             } else {
                 self.storySubscriptionsDisposable = (self.context.engine.messages.storySubscriptions(isHidden: self.location == .chatList(groupId: .archive))
+                |> map { subscriptions -> EngineStorySubscriptions in
+                    // kx7 "Hide stories"
+                    return UserDefaults.standard.bool(forKey: "kx7.hideStories") ? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil) : subscriptions
+                }
                 |> deliverOnMainQueue).startStrict(next: { [weak self] rawStorySubscriptions in
                     guard let self else {
                         return
@@ -2120,6 +2124,10 @@ public class ChatListControllerImpl: TelegramBaseController, ChatListController,
                 
                 if case .chatList(.root) = self.location {
                     self.storyArchiveSubscriptionsDisposable = (self.context.engine.messages.storySubscriptions(isHidden: true)
+                    |> map { subscriptions -> EngineStorySubscriptions in
+                        // kx7 "Hide stories"
+                        return UserDefaults.standard.bool(forKey: "kx7.hideStories") ? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil) : subscriptions
+                    }
                     |> deliverOnMainQueue).startStrict(next: { [weak self] rawStoryArchiveSubscriptions in
                         guard let self else {
                             return

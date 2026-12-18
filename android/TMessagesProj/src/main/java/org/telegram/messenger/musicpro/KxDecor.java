@@ -49,6 +49,13 @@ public final class KxDecor {
             {0xFF7C4DFF, 0xFF40C4FF, 0xFF7C4DFF},                      // 15 stars
             {0xFFFF3D00, 0xFFFFC400, 0xFFFF6D00, 0xFFFF3D00},          // 16 flames
             {0xFFFF4081, 0xFFFF80AB, 0xFFF50057, 0xFFFF4081},          // 17 hearts
+            // kx7 1.3
+            {0xFF00F5A0, 0xFF00D9F5, 0xFF7B61FF, 0xFF00F5A0},          // 18 aurora
+            {0xFFFF2A6D, 0xFF05D9E8, 0xFFFF2A6D},                      // 19 cyberpunk
+            {0xFF0077B6, 0xFF90E0EF, 0xFF00B4D8, 0xFF0077B6},          // 20 ocean
+            {0xFFFF0000, 0xFFFF7300, 0xFF7A0000, 0xFFFF0000},          // 21 lava
+            {0xFFFFB5E8, 0xFFB5DEFF, 0xFFC5FFB5, 0xFFFFF5B5, 0xFFFFB5E8}, // 22 pastel
+            {0xFF000000, 0xFF434343, 0xFF000000, 0xFF8E8E8E, 0xFF000000}, // 23 shadow
     };
 
     /** The shape a frame adds outside the ring (0 = ring only). */
@@ -74,6 +81,12 @@ public final class KxDecor {
             {"Stars", "Звёзды"},
             {"Flames", "Пламя"},
             {"Hearts", "Сердечки"},
+            {"Aurora", "Северное сияние"},
+            {"Cyberpunk", "Киберпанк"},
+            {"Ocean", "Океан"},
+            {"Lava", "Лава"},
+            {"Pastel", "Пастель"},
+            {"Shadow", "Тень"},
     };
 
     /** Profile backgrounds: {edge, center, pattern} of the profile header. Index 0 is "none". */
@@ -89,6 +102,15 @@ public final class KxDecor {
             {0xFF0B0B0F, 0xFF2B2D31, 0xFF80848E},   // 8 midnight
             {0xFF0E3A5B, 0xFF00B4DB, 0xFFB3F0FF},   // 9 ocean
             {0xFF3A1C71, 0xFFD76D77, 0xFFFFAF7B},   // 10 dusk
+            {0xFF061A2B, 0xFF00A389, 0xFF7BFFD9},   // 11 aurora
+            {0xFF1A0033, 0xFFFF2A6D, 0xFF05D9E8},   // 12 cyberpunk
+            {0xFF0B2614, 0xFF2D6A4F, 0xFF95D5B2},   // 13 forest
+            {0xFF5C2E2E, 0xFFB76E79, 0xFFF7D1CD},   // 14 rose gold
+            {0xFF1B3A4B, 0xFF8ECAE6, 0xFFF1FAFF},   // 15 arctic
+            {0xFF4A1942, 0xFFC3447A, 0xFFFFC2D9},   // 16 berry
+            {0xFF3E2723, 0xFF8B5E3C, 0xFFE8CBA8},   // 17 coffee
+            {0xFF2E1065, 0xFF7C3AED, 0xFFC4B5FD},   // 18 amethyst
+            {0xFF1A2E05, 0xFF65A30D, 0xFFD9F99D},   // 19 lime
     };
 
     public static final String[][] BANNER_NAMES = {
@@ -103,6 +125,15 @@ public final class KxDecor {
             {"Midnight", "Полночь"},
             {"Ocean", "Океан"},
             {"Dusk", "Сумерки"},
+            {"Aurora", "Северное сияние"},
+            {"Cyberpunk", "Киберпанк"},
+            {"Forest", "Лес"},
+            {"Rose gold", "Розовое золото"},
+            {"Arctic", "Арктика"},
+            {"Berry", "Ягоды"},
+            {"Coffee", "Кофе"},
+            {"Amethyst", "Аметист"},
+            {"Lime", "Лайм"},
     };
 
     /** Profile effects: an animation over the profile header. Index 0 is "none". */
@@ -114,6 +145,11 @@ public final class KxDecor {
             {"Confetti", "Конфетти"},
             {"Embers", "Угольки"},
             {"Petals", "Лепестки"},
+            {"Bubbles", "Пузыри"},
+            {"Music notes", "Ноты"},
+            {"Fireflies", "Светлячки"},
+            {"Rain", "Дождь"},
+            {"Starry sky", "Звёздное небо"},
     };
 
     /** Nameplates: a gradient behind your name in chat lists. Index 0 is "none". */
@@ -127,6 +163,14 @@ public final class KxDecor {
             {0xFF8E2DE2, 0xFF4A00E0},
             {0xFFF7971E, 0xFFFFD200},
             {0xFFFF9A9E, 0xFFFAD0C4},
+            {0xFF00F5A0, 0xFF00D9F5},
+            {0xFFFF2A6D, 0xFF05D9E8},
+            {0xFFB76E79, 0xFFF7D1CD},
+            {0xFF232526, 0xFF414345},
+            {0xFFFC466B, 0xFF3F5EFB},
+            {0xFFF953C6, 0xFFB91D73},
+            {0xFF56AB2F, 0xFFA8E063},
+            {0xFFDA4453, 0xFF89216B},
     };
 
     public static final String[][] NAMEPLATE_NAMES = {
@@ -139,6 +183,14 @@ public final class KxDecor {
             {"Galaxy", "Галактика"},
             {"Gold", "Золото"},
             {"Peach", "Персик"},
+            {"Aurora", "Северное сияние"},
+            {"Cyberpunk", "Киберпанк"},
+            {"Rose", "Роза"},
+            {"Midnight", "Полночь"},
+            {"Neon", "Неон"},
+            {"Candy", "Конфета"},
+            {"Lime", "Лайм"},
+            {"Wine", "Вино"},
     };
 
     /** The profile background "your public photo": the photo Telegram shows as the public profile photo. */
@@ -565,7 +617,7 @@ public final class KxDecor {
             final float r1 = frac(i * 0.6180339f + 0.13f), r2 = frac(i * 0.4142135f + 0.71f), r3 = frac(i * 0.7320508f + 0.37f);
             final float speed = 0.05f + r2 * 0.08f; // screen heights per second
             float phase = frac(r1 + time * speed);
-            final boolean rising = effect == 5; // embers go up
+            final boolean rising = effect == 5 || effect == 7 || effect == 8; // embers, bubbles and notes go up
             final float y = (rising ? 1f - phase : phase) * (h + 20 * unit) - 10 * unit;
             final float x = r3 * w + (float) Math.sin(time * (0.6f + r1) + i) * 14 * unit;
             final float fade = Math.min(1f, Math.min(phase, 1f - phase) * 6f);
@@ -611,9 +663,74 @@ public final class KxDecor {
                     canvas.restore();
                     break;
                 }
+                case 7: { // bubbles
+                    final float radius = (3f + r2 * 5f) * unit;
+                    ornStroke.setShader(null);
+                    ornStroke.setStyle(Paint.Style.STROKE);
+                    ornStroke.setStrokeWidth(1.2f * unit);
+                    ornStroke.setColor(i % 2 == 0 ? 0xFF80D8FF : 0xFFFFFFFF);
+                    ornStroke.setAlpha((int) (200 * fade));
+                    canvas.drawCircle(x, y, radius, ornStroke);
+                    ornFill.setShader(null);
+                    ornFill.setColor(0xFFFFFFFF);
+                    ornFill.setAlpha((int) (150 * fade));
+                    canvas.drawCircle(x - radius * 0.35f, y - radius * 0.35f, radius * 0.22f, ornFill);
+                    break;
+                }
+                case 8: { // music notes
+                    notePaint.setTextSize((11 + r2 * 8) * unit);
+                    notePaint.setColor(i % 3 == 0 ? 0xFFB45CFF : i % 3 == 1 ? 0xFF5865F2 : 0xFFFFFFFF);
+                    notePaint.setAlpha((int) (230 * fade));
+                    canvas.save();
+                    canvas.rotate((float) Math.sin(time * 2 + i) * 15, x, y);
+                    canvas.drawText(i % 2 == 0 ? "♪" : "♫", x, y, notePaint);
+                    canvas.restore();
+                    break;
+                }
+                case 9: { // fireflies: slow glowing dots that wander and blink
+                    final float fx = r3 * w + (float) Math.sin(time * (0.3f + r1 * 0.4f) + i * 2.1f) * 30 * unit;
+                    final float fy = r1 * h + (float) Math.cos(time * (0.25f + r2 * 0.4f) + i * 1.3f) * 24 * unit;
+                    final float blink = 0.35f + 0.65f * (0.5f + 0.5f * (float) Math.sin(time * (1.5f + r2 * 2f) + i * 2.7f));
+                    ornFill.setShader(null);
+                    ornFill.setColor(0xFFE6FF5C);
+                    ornFill.setAlpha((int) (60 * blink));
+                    canvas.drawCircle(fx, fy, (5 + r2 * 3) * unit, ornFill);
+                    ornFill.setColor(0xFFFFFFB0);
+                    ornFill.setAlpha((int) (235 * blink));
+                    canvas.drawCircle(fx, fy, (1.4f + r2 * 1.2f) * unit, ornFill);
+                    break;
+                }
+                case 10: { // rain: fast slanted streaks
+                    final float rp = frac(r1 + time * (0.5f + r2 * 0.4f));
+                    final float ry = rp * (h + 30 * unit) - 15 * unit;
+                    final float rx = r3 * w - rp * 12 * unit;
+                    ornStroke.setShader(null);
+                    ornStroke.setStyle(Paint.Style.STROKE);
+                    ornStroke.setStrokeWidth(1.3f * unit);
+                    ornStroke.setColor(0xFFB3E5FC);
+                    ornStroke.setAlpha((int) (170 * Math.min(1f, Math.min(rp, 1f - rp) * 8f)));
+                    canvas.drawLine(rx, ry, rx - 3 * unit, ry + (9 + r2 * 6) * unit, ornStroke);
+                    break;
+                }
+                case 11: { // starry sky: stars that stay in place and twinkle slowly
+                    final float tw = 0.5f + 0.5f * (float) Math.sin(time * (0.8f + r2 * 1.6f) + i * 2.3f);
+                    final float sx = r3 * w;
+                    final float sy = r1 * h;
+                    if (i % 4 == 0) {
+                        star(canvas, sx, sy, (3 + r2 * 3) * unit * (0.7f + 0.3f * tw), i % 8 == 0 ? 0xFFBBDEFB : 0xFFFFFFFF, (int) (60 + 190 * tw));
+                    } else {
+                        ornFill.setShader(null);
+                        ornFill.setColor(0xFFFFFFFF);
+                        ornFill.setAlpha((int) (40 + 180 * tw));
+                        canvas.drawCircle(sx, sy, (0.8f + r2 * 1.1f) * unit, ornFill);
+                    }
+                    break;
+                }
             }
         }
     }
+
+    private static final android.text.TextPaint notePaint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
 
     private static float frac(float v) {
         return v - (float) Math.floor(v);

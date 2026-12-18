@@ -40,7 +40,11 @@ public enum KxTheme {
             }
             return self.accentMode == self.accentDiscord ? 0 : 2
         }
-        set { UserDefaults.standard.set(newValue, forKey: "kx7.uiBackground") }
+        set {
+            UserDefaults.standard.set(newValue, forKey: "kx7.uiBackground")
+            // a background chosen by hand is the one "Black at night" gives back in the morning
+            UserDefaults.standard.removeObject(forKey: "kx7.nightSavedBackground")
+        }
     }
 
     /// 0 the accent color, 1 black, 2 Telegram's blue. Read by AvatarNode.

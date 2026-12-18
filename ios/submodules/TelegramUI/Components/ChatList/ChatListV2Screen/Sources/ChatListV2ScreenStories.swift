@@ -99,6 +99,10 @@ extension ChatListV2Screen {
         })
 
         self.storySubscriptionsDisposable = (context.engine.messages.storySubscriptions(isHidden: isArchive)
+        |> map { subscriptions -> EngineStorySubscriptions in
+            // kx7 "Hide stories"
+            return UserDefaults.standard.bool(forKey: "kx7.hideStories") ? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil) : subscriptions
+        }
         |> deliverOnMainQueue).startStrict(next: { [weak self] storySubscriptions in
             guard let self else {
                 return
@@ -127,6 +131,10 @@ extension ChatListV2Screen {
 
         if case .chatList(.root) = self.location {
             self.storyArchiveSubscriptionsDisposable = (context.engine.messages.storySubscriptions(isHidden: true)
+            |> map { subscriptions -> EngineStorySubscriptions in
+                // kx7 "Hide stories"
+                return UserDefaults.standard.bool(forKey: "kx7.hideStories") ? EngineStorySubscriptions(accountItem: nil, items: [], hasMoreToken: nil) : subscriptions
+            }
             |> deliverOnMainQueue).startStrict(next: { [weak self] rawStoryArchiveSubscriptions in
                 guard let self else {
                     return

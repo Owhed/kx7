@@ -293,7 +293,7 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 50, text: MusicProText.localized("Music stats", "Музыкальная статистика"), icon: PresentationResourcesSettings.dataAndStorage, action: {
         interaction.openSettings(.musicStats)
     }))
-    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 51, text: "kx7 Settings", icon: PresentationResourcesSettings.premium, action: {
+    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 51, text: MusicProText.localized("kx7 Settings", "Настройки kx7"), icon: PresentationResourcesSettings.premium, action: {
         interaction.openSettings(.musicPro)
     }))
     
@@ -492,7 +492,7 @@ func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, conte
     }
     
     if case let .user(user) = data.peer {
-        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(user.phone.flatMap({ formatPhoneNumber(context: context, number: $0) }) ?? ""), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
+        items[.info]!.append(PeerInfoScreenDisclosureItem(id: ItemPhoneNumber, label: .text(user.phone.flatMap({ KxPrivacy.settingsPhone(formatPhoneNumber(context: context, number: $0)) }) ?? ""), text: presentationData.strings.Settings_PhoneNumber, icon: PresentationResourcesSettings.recentCalls, action: {
             interaction.openSettings(.phoneNumber)
         }))
     }

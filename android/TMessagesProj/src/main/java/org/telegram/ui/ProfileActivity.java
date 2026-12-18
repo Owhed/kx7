@@ -14431,6 +14431,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             phoneNumber = vcardPhone;
                         } else if (user != null && !TextUtils.isEmpty(user.phone)) {
                             text = PhoneFormat.getInstance().format("+" + user.phone);
+                            if (user.self && org.telegram.messenger.musicpro.KxDiscord.hidePhone()) {
+                                text = org.telegram.messenger.musicpro.KxDiscord.maskPhone(text); // kx7
+                            }
                             phoneNumber = user.phone;
                         } else {
                             text = LocaleController.getString(R.string.PhoneHidden);
@@ -14525,6 +14528,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         String value;
                         if (user != null && user.phone != null && user.phone.length() != 0) {
                             value = PhoneFormat.getInstance().format("+" + user.phone);
+                            if (org.telegram.messenger.musicpro.KxDiscord.hidePhone()) {
+                                value = org.telegram.messenger.musicpro.KxDiscord.maskPhone(value); // kx7
+                            }
                         } else {
                             value = LocaleController.getString(R.string.NumberUnknown);
                         }

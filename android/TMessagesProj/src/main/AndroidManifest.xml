@@ -678,6 +678,14 @@
             android:exported="false"
         />
 
+        <receiver android:name="org.telegram.messenger.musicpro.KxMusicWidget" android:exported="false" android:label="kx7 Music">
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/kx_music_widget_info" />
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+        </receiver>
+
         <receiver android:name=".ContactsWidgetProvider" android:exported="false">
             <meta-data android:name="android.appwidget.provider"
                 android:resource="@xml/contacts_widget_info" />

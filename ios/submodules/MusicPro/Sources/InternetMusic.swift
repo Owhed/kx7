@@ -388,6 +388,49 @@ public final class MusicSleepTimer {
         self.timer?.invalidate()
         self.timer = nil
         self.fireDate = nil
+        self.endOfTrackKey = nil
+        self.endOfTrackArmed = false
+    }
+
+    /// "When this track ends": the key of the track to wait for (set on the next tick if nothing is known yet).
+    private var endOfTrackKey: String?
+    private var endOfTrackArmed = false
+    private var lastTrackKey: String?
+
+    public var isEndOfTrack: Bool {
+        return self.endOfTrackArmed
+    }
+
+    /// Pauses Telegram's player when the playing track ends; false when nothing plays there.
+    public func startEndOfTrack() -> Bool {
+        self.cancel()
+        guard let key = self.lastTrackKey else {
+            return false
+        }
+        self.endOfTrackKey = key
+        self.endOfTrackArmed = true
+        return true
+    }
+
+    /// Called by the listening tracker twice a second on the main queue with what Telegram's player plays.
+    func observe(track: MusicTrack?, positionMs: Int64, isPlaying: Bool) {
+        self.lastTrackKey = track?.key
+        guard self.endOfTrackArmed, let key = self.endOfTrackKey else {
+            return
+        }
+        guard let track = track else {
+            self.endOfTrackArmed = false
+            self.endOfTrackKey = nil
+            return
+        }
+        let ended = track.key != key || (track.durationMs > 0 && positionMs >= track.durationMs - 700)
+        if ended {
+            self.endOfTrackArmed = false
+            self.endOfTrackKey = nil
+            if isPlaying {
+                MusicProHooks.pauseTelegramMusic?()
+            }
+        }
     }
 }
 

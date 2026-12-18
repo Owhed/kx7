@@ -51,6 +51,180 @@ public final class KxDiscord {
         prefs().edit().putBoolean("kx_rail_right", value).apply();
     }
 
+    /** Your own phone number shows only its last two digits (for screenshots and screen sharing). */
+    public static boolean hidePhone() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_hide_phone", false);
+    }
+
+    public static void setHidePhone(boolean value) {
+        prefs().edit().putBoolean("kx_hide_phone", value).apply();
+    }
+
+    /** "+7 999 123-45-67" becomes "+• ••• •••-••-67". */
+    public static String maskPhone(String formatted) {
+        if (formatted == null) {
+            return null;
+        }
+        int digits = 0;
+        for (int i = 0; i < formatted.length(); i++) {
+            if (Character.isDigit(formatted.charAt(i))) {
+                digits++;
+            }
+        }
+        final StringBuilder b = new StringBuilder(formatted.length());
+        int seen = 0;
+        for (int i = 0; i < formatted.length(); i++) {
+            final char ch = formatted.charAt(i);
+            if (Character.isDigit(ch)) {
+                seen++;
+                b.append(seen > digits - 2 ? ch : '\u2022');
+            } else {
+                b.append(ch);
+            }
+        }
+        return b.toString();
+    }
+
+    /** Ask before starting a voice or video call, against calls by accident. */
+    public static boolean confirmCalls() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_confirm_calls", false);
+    }
+
+    public static void setConfirmCalls(boolean value) {
+        prefs().edit().putBoolean("kx_confirm_calls", value).apply();
+    }
+
+    /** No stories row at the top of the chat list (when the people row is off). */
+    public static boolean hideStories() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_hide_stories", false);
+    }
+
+    public static void setHideStories(boolean value) {
+        prefs().edit().putBoolean("kx_hide_stories", value).apply();
+    }
+
+    /** The column leaves out muted groups and channels (unless they mention you). */
+    public static boolean railHideMuted() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_rail_hide_muted", false);
+    }
+
+    public static void setRailHideMuted(boolean value) {
+        prefs().edit().putBoolean("kx_rail_hide_muted", value).apply();
+    }
+
+    /** The column shows groups and channels with unread messages first. */
+    public static boolean railUnreadFirst() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_rail_unread_first", false);
+    }
+
+    public static void setRailUnreadFirst(boolean value) {
+        prefs().edit().putBoolean("kx_rail_unread_first", value).apply();
+    }
+
+    /** Numbers of unread messages on the column icons (Discord shows only mentions). */
+    public static boolean railCounts() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_rail_counts", false);
+    }
+
+    public static void setRailCounts(boolean value) {
+        prefs().edit().putBoolean("kx_rail_counts", value).apply();
+    }
+
+    /** "Do not disturb": until this time (ms since 1970) kx7 shows no message notifications; 0 when off. */
+    public static long dndUntil() {
+        return ApplicationLoader.applicationContext == null ? 0 : prefs().getLong("kx_dnd_until", 0);
+    }
+
+    public static boolean dnd() {
+        return dndUntil() > System.currentTimeMillis() || inQuietHours();
+    }
+
+    /** "Quiet hours": «Do not disturb» by itself every night, from one hour to another (may cross midnight). */
+    public static boolean quietHours() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_quiet", false);
+    }
+
+    public static int quietFrom() {
+        return prefs().getInt("kx_quiet_from", 23);
+    }
+
+    public static int quietTo() {
+        return prefs().getInt("kx_quiet_to", 8);
+    }
+
+    public static void setQuietHours(boolean on, int from, int to) {
+        prefs().edit().putBoolean("kx_quiet", on).putInt("kx_quiet_from", from).putInt("kx_quiet_to", to).apply();
+    }
+
+    public static boolean inQuietHours() {
+        if (!quietHours()) {
+            return false;
+        }
+        final int hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY);
+        final int from = quietFrom();
+        final int to = quietTo();
+        if (from == to) {
+            return false;
+        }
+        return from < to ? hour >= from && hour < to : hour >= from || hour < to;
+    }
+
+    /** Turns "Do not disturb" on for the given minutes (Integer.MAX_VALUE: until turned off), or off with 0. */
+    public static void setDnd(int minutes) {
+        final long until = minutes <= 0 ? 0 : minutes == Integer.MAX_VALUE ? Long.MAX_VALUE : System.currentTimeMillis() + minutes * 60_000L;
+        prefs().edit().putLong("kx_dnd_until", until).apply();
+    }
+
+    /** "Don't show that I'm typing": typing, recording and choosing a sticker are not sent to the chat. */
+    public static boolean hideTyping() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_hide_typing", false);
+    }
+
+    public static void setHideTyping(boolean value) {
+        prefs().edit().putBoolean("kx_hide_typing", value).apply();
+    }
+
+    /** "Playing track in the user panel": the panel's status line shows the song while music plays. */
+    public static boolean panelTrack() {
+        return ApplicationLoader.applicationContext == null || prefs().getBoolean("kx_panel_track", true);
+    }
+
+    public static void setPanelTrack(boolean value) {
+        prefs().edit().putBoolean("kx_panel_track", value).apply();
+    }
+
+    /** Group and channel icons in the column: 0 round, 1 rounded square, 2 square. */
+    public static int railShape() {
+        return ApplicationLoader.applicationContext == null ? 0 : prefs().getInt("kx_rail_shape", 0);
+    }
+
+    public static void setRailShape(int value) {
+        prefs().edit().putInt("kx_rail_shape", value).apply();
+    }
+
+    /** Corner radius in dp of a 48 dp icon for {@link #railShape()}. */
+    public static int railRadius() {
+        switch (railShape()) {
+            case 1:
+                return 16;
+            case 2:
+                return 6;
+            default:
+                return 24;
+        }
+    }
+
+    public static String railShapeName(int value) {
+        switch (value) {
+            case 1:
+                return MusicProText.t("Rounded square", "Скруглённый квадрат");
+            case 2:
+                return MusicProText.t("Square", "Квадрат");
+            default:
+                return MusicProText.t("Round", "Круг");
+        }
+    }
+
     public static boolean friendsRow() {
         return ApplicationLoader.applicationContext == null || prefs().getBoolean("kx_friends_row", true);
     }
@@ -149,5 +323,21 @@ public final class KxDiscord {
             }
         }
         return result;
+    }
+
+    /** Discord's custom status: a short text of your own under your name in the bottom panel. Only on this phone. */
+    public static final int MAX_CUSTOM_STATUS = 40;
+
+    public static String customStatus() {
+        final String value = prefs().getString("kx_custom_status", "");
+        return value == null ? "" : value;
+    }
+
+    public static void setCustomStatus(String value) {
+        String text = value == null ? "" : value.trim().replace('\n', ' ');
+        if (text.length() > MAX_CUSTOM_STATUS) {
+            text = text.substring(0, MAX_CUSTOM_STATUS);
+        }
+        prefs().edit().putString("kx_custom_status", text).apply();
     }
 }

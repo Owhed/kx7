@@ -1799,6 +1799,10 @@ public class Account {
     }
     
     public func updateLocalInputActivity(peerId: PeerActivitySpace, activity: PeerInputActivity, isPresent: Bool) {
+        if isPresent && UserDefaults.standard.bool(forKey: "kx7.hideTyping") {
+            // kx7 "Don't show that I'm typing"
+            return
+        }
         self.localInputActivityManager.transaction { manager in
             if isPresent {
                 manager.addActivity(chatPeerId: peerId, peerId: self.peerId, activity: activity)
@@ -1809,6 +1813,10 @@ public class Account {
     }
     
     public func acquireLocalInputActivity(peerId: PeerActivitySpace, activity: PeerInputActivity) -> Disposable {
+        if UserDefaults.standard.bool(forKey: "kx7.hideTyping") {
+            // kx7 "Don't show that I'm typing"
+            return EmptyDisposable
+        }
         return self.localInputActivityManager.acquireActivity(chatPeerId: peerId, peerId: self.peerId, activity: activity)
     }
     

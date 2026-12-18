@@ -55,6 +55,8 @@ final class MusicStatsModel: ObservableObject {
     }
 
     @Published var topPeriod: MusicStatsPeriod = .month
+    /// A just unlocked achievement, shown on top until closed.
+    @Published var unlockedNotice: String?
     private var timer: Timer?
 
     func start() {
@@ -77,6 +79,9 @@ final class MusicStatsModel: ObservableObject {
                 return
             }
             self.snapshot = snapshot
+            if let fresh = KxGoals.newlyUnlocked(snapshot, owner: self.owner).first {
+                self.unlockedNotice = fresh.emoji + " " + fresh.name + " — " + fresh.description
+            }
         }
     }
 
@@ -148,10 +153,134 @@ struct MusicStatsView: View {
     @ObservedObject var model: MusicStatsModel
     let close: () -> Void
     @State private var confirmReset = false
+    @State private var goalMinutes = KxGoals.goalMinutes
+    @State private var cardStyle = KxWrapped.cardStyle
+    @State private var goalNotify = KxGoals.goalNotify
+    @State private var weeklyRecap = KxGoals.weeklyRecap
+    @State private var streakReminder = KxGoals.streakReminder
+    @State private var appLimit = KxGoals.appLimitMinutes
+    @State private var recordNotify = KxGoals.recordNotify
+
+    /// The top tracks and artists of the period as plain text, to send to a chat.
+    private var topAsText: String {
+        let s = self.model.snapshot
+        let period = self.model.topPeriod
+        var lines: [String] = []
+        lines.append("🎧 " + mpText("My music", "Моя музыка") + " · " + periodName(period))
+        lines.append(mpDuration(s.listenedMs[period.rawValue]) + " · " + mpText("plays: ", "прослушиваний: ") + String(s.plays[period.rawValue]))
+        lines.append("")
+        lines.append(mpText("Top tracks:", "Топ треков:"))
+        for (i, track) in s.top.prefix(10).enumerated() {
+            let title = track.title.isEmpty ? mpText("Unknown track", "Неизвестный трек") : track.title
+            let artist = track.artist.isEmpty ? "" : track.artist + " — "
+            lines.append(String(i + 1) + ". " + artist + title)
+        }
+        if !s.topArtists.isEmpty {
+            lines.append("")
+            lines.append(mpText("Top artists:", "Топ исполнителей:"))
+            for (i, artist) in s.topArtists.prefix(5).enumerated() {
+                lines.append(String(i + 1) + ". " + artist.name)
+            }
+        }
+        lines.append("")
+        lines.append(mpText("Counted by kx7", "Посчитано в kx7"))
+        return lines.joined(separator: "\n")
+    }
+
+    private var halfYearText: String {
+        let days = self.model.snapshot.last182Ms.filter { $0 > 0 }.count
+        return mpText("Every square is a day, brighter means more music. Days with music in 26 weeks: ", "Каждый квадрат — день, чем ярче, тем больше музыки. Дней с музыкой за 26 недель: ") + String(days) + mpText(". Tap a day to see what played.", ". Нажмите на день, чтобы увидеть, что играло.")
+    }
+
+    private var recordsText: String {
+        let s = self.model.snapshot
+        var text: String = mpText("Days with music: ", "Дней с музыкой: ") + String(s.activeDays)
+        text += " · " + mpText("longest streak: ", "рекорд подряд: ") + String(s.longestStreak)
+        text += " · " + mpText("best day: ", "лучший день: ") + mpDuration(s.bestDayMs)
+        if s.activeDays > 0 {
+            let average: Int64 = s.listenedMs[MusicStatsPeriod.allTime.rawValue] / Int64(s.activeDays)
+            text += " · " + mpText("on average: ", "в среднем: ") + mpDuration(average) + mpText(" a day", " в день")
+        }
+        if s.lastMonthMs > 0 {
+            let thisMonth = Double(s.listenedMs[MusicStatsPeriod.month.rawValue])
+            let change = Int(((thisMonth - Double(s.lastMonthMs)) * 100.0 / Double(s.lastMonthMs)).rounded())
+            text += mpText(". This month: ", ". В этом месяце: ") + (change >= 0 ? "+" : "") + String(change) + mpText("% vs last month", "% к прошлому")
+        }
+        var thisWeek: Int64 = 0
+        var lastWeek: Int64 = 0
+        for i in 0 ..< 7 {
+            thisWeek += s.last35Ms[34 - i]
+            lastWeek += s.last35Ms[27 - i]
+        }
+        if lastWeek > 0 {
+            let change = Int((Double(thisWeek - lastWeek) * 100.0 / Double(lastWeek)).rounded())
+            text += mpText(". Last 7 days: ", ". За 7 дней: ") + (change >= 0 ? "+" : "") + String(change) + mpText("% vs the 7 before", "% к прошлой неделе")
+        }
+        if s.last35Ms[33] > 0 && s.last35Ms[34] > 0 {
+            let dayChange = Int((Double(s.last35Ms[34] - s.last35Ms[33]) * 100.0 / Double(s.last35Ms[33])).rounded())
+            text += mpText(". Today: ", ". Сегодня: ") + (dayChange >= 0 ? "+" : "") + String(dayChange) + mpText("% vs yesterday", "% ко вчера")
+        }
+        let goal = KxGoals.goalMinutes
+        if goal > 0 {
+            let goalMs = Int64(goal) * 60_000
+            var run = 0
+            var i = s.last35Ms[34] >= goalMs ? 34 : 33
+            while i >= 0 && s.last35Ms[i] >= goalMs {
+                run += 1
+                i -= 1
+            }
+            if run > 0 {
+                text += mpText(". Goal reached ", ". Цель выполнена ") + String(run) + mpText(run == 1 ? " day in a row" : " days in a row", " дн. подряд")
+            }
+        }
+        let weekday = s.topWeekday
+        if weekday > 0 {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: mpText("en", "ru"))
+            let names: [String] = formatter.weekdaySymbols ?? []
+            if weekday <= names.count {
+                let name = names[weekday - 1]
+                text += mpText(". Your most musical day: ", ". Самый музыкальный день: ") + (KxLanguage.isRussian ? name.lowercased() : name)
+            }
+        }
+        if s.mostPlayedCount > 0 {
+            text += mpText(". Played most often: ", ". Чаще всего включали: ") + s.mostPlayedTitle + " (" + String(s.mostPlayedCount) + mpText(" times)", " раз)")
+        }
+        return text
+    }
+
+    private var personalityText: String {
+        if let text = KxGoals.personality(self.model.snapshot) {
+            return text
+        }
+        return mpText("Counted by the hour since kx7 1.3: listen a bit more to see what kind of listener you are.", "Считается по часам с kx7 1.3: послушайте ещё немного, чтобы узнать, какой вы слушатель.")
+    }
+
+    private var yearTitle: String {
+        let year = Calendar.current.component(.year, from: Date())
+        return mpText("My ", "Мой ") + String(year) + mpText(" in music", " год в музыке")
+    }
+
+    private var achievementsTitle: String {
+        let unlocked: Int = KxGoals.unlockedCount(self.model.snapshot)
+        return mpText("Achievements", "Достижения") + " · " + String(unlocked) + "/" + String(KxGoals.achievements.count)
+    }
 
     var body: some View {
         NavigationView {
             List {
+                if let notice = self.model.unlockedNotice {
+                    Section(header: Text(mpText("New achievement", "Новое достижение"))) {
+                        HStack {
+                            Text(notice).font(.subheadline.bold())
+                            Spacer()
+                            Button(action: { self.model.unlockedNotice = nil }) {
+                                Image(systemName: "xmark.circle.fill").foregroundColor(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
                 Section {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(mpText("Listened in total", "Всего прослушано")).font(.subheadline).foregroundColor(.white.opacity(0.85))
@@ -203,17 +332,126 @@ struct MusicStatsView: View {
                             Text(mpText("Share my music summary", "Поделиться итогами музыки"))
                         }
                     }
+                    Button(action: {
+                        KxWrapped.presentShare([self.topAsText])
+                    }) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "text.quote")
+                            Text(mpText("Share my top as text", "Поделиться топом текстом"))
+                        }
+                    }
+                    Button(action: {
+                        KxWrapped.shareYear(owner: self.model.owner)
+                    }) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkles")
+                            Text(self.yearTitle)
+                        }
+                    }
+                    Picker(selection: Binding(get: { self.cardStyle }, set: { KxWrapped.cardStyle = $0; self.cardStyle = $0 }), label: Text(mpText("Picture colors", "Цвета картинки"))) {
+                        ForEach(0 ..< KxWrapped.cardStyleNames.count, id: \.self) { index in
+                            Text(mpText(KxWrapped.cardStyleNames[index].0, KxWrapped.cardStyleNames[index].1)).tag(index)
+                        }
+                    }
+                    Button(action: {
+                        MusicStatsStore.shared.exportCsv(owner: self.model.owner) { csv in
+                            let formatter = DateFormatter()
+                            formatter.dateFormat = "yyyy-MM-dd"
+                            let url = FileManager.default.temporaryDirectory.appendingPathComponent("kx7-music-" + formatter.string(from: Date()) + ".csv")
+                            do {
+                                try csv.data(using: .utf8)?.write(to: url, options: .atomic)
+                                KxWrapped.presentShare([url])
+                            } catch {
+                            }
+                        }
+                    }) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "tablecells")
+                            Text(mpText("Export as a table (CSV)", "Выгрузить таблицей (CSV)"))
+                        }
+                    }
+                    NavigationLink(destination: KxQuizView(owner: self.model.owner)) {
+                        HStack(spacing: 10) {
+                            Image(systemName: "questionmark.circle")
+                            Text(mpText("Quiz: which did you play more?", "Викторина: что вы слушали больше?"))
+                        }
+                    }
                 } footer: {
                     Text(mpText("A picture with your time, top artists and tracks for the selected card, for a chat or a story.", "Картинка с вашим временем, топом исполнителей и треков за выбранный период: для чата или сторис."))
+                }
+
+                Section(header: Text(mpText("Daily goal", "Цель на день")), footer: Text(mpText(
+                    "How long you want to listen every day. Days you reach it count towards the «Goal keeper» achievement. The streak reminder comes only on a day without music, when you have listened 2 days in a row or more.",
+                    "Сколько вы хотите слушать в день. Дни, когда цель взята, идут в достижение «Цель взята». Напоминание о серии приходит только в день без музыки, если до этого вы слушали 2 дня подряд или больше."))) {
+                    if self.goalMinutes > 0 {
+                        KxGoalCard(todayMs: self.model.snapshot.listenedMs[MusicStatsPeriod.today.rawValue], goalMinutes: self.goalMinutes)
+                    }
+                    Picker(mpText("Goal", "Цель"), selection: Binding(get: { self.goalMinutes }, set: { value in
+                        KxGoals.goalMinutes = value
+                        self.goalMinutes = value
+                    })) {
+                        ForEach(KxGoals.goalChoices, id: \.self) { minutes in
+                            Text(KxGoals.goalName(minutes)).tag(minutes)
+                        }
+                    }
+                    if self.goalMinutes > 0 {
+                        Toggle(mpText("Tell me when it is reached", "Сообщить, когда цель взята"), isOn: Binding(get: { self.goalNotify }, set: { value in
+                            KxGoals.goalNotify = value
+                            self.goalNotify = value
+                        }))
+                    }
+                    Toggle(mpText("Week and month in music", "Итоги недели и месяца"), isOn: Binding(get: { self.weeklyRecap }, set: { value in
+                        KxGoals.weeklyRecap = value
+                        self.weeklyRecap = value
+                    }))
+                    Toggle(mpText("Tell me about new records", "Сообщать о новых рекордах"), isOn: Binding(get: { self.recordNotify }, set: { value in
+                        KxGoals.recordNotify = value
+                        self.recordNotify = value
+                    }))
+                    Toggle(mpText("Streak reminder at 20:00", "Напоминание о серии в 20:00"), isOn: Binding(get: { self.streakReminder }, set: { value in
+                        KxGoals.streakReminder = value
+                        self.streakReminder = value
+                    }))
                 }
 
                 Section(header: Text(mpText("Last 7 days", "Последние 7 дней"))) {
                     WeekBars(values: self.model.snapshot.lastWeekMs, days: self.model.snapshot.lastWeekDays, colors: [cardGradients[0][0], cardGradients[1][0]])
                 }
 
+                KxRecentSection(tracks: self.model.snapshot.recent)
+
+                KxDiscoveriesSection(tracks: self.model.snapshot.discoveries)
+
+                KxForgottenSection(tracks: self.model.snapshot.forgotten)
+
+                Section(header: Text(mpText("Last 5 weeks", "Последние 5 недель")), footer: Text(self.recordsText)) {
+                    KxMonthGrid(values: self.model.snapshot.last35Ms, firstWeekday: self.model.snapshot.last35FirstDay, owner: self.model.owner)
+                }
+
+                Section(header: Text(mpText("Half a year in music", "Полгода в музыке")), footer: Text(self.halfYearText)) {
+                    KxHalfYearGrid(values: self.model.snapshot.last182Ms, firstWeekday: self.model.snapshot.last182FirstDay, owner: self.model.owner)
+                }
+                Section(header: Text(mpText("By day of the week", "По дням недели")), footer: Text(mpText("Hours of music on each day of the week, all time.", "Часы музыки по дням недели за всё время."))) {
+                    KxWeekdayBars(values: self.model.snapshot.weekdayMs)
+                }
+                Section(header: Text(mpText("This year by month", "Этот год по месяцам"))) {
+                    KxMonthBars(values: self.model.snapshot.monthMs)
+                }
+
+                Section(header: Text(mpText("When you listen", "Когда вы слушаете")), footer: Text(self.personalityText)) {
+                    KxHourBars(values: self.model.snapshot.hourMs)
+                }
+
+                Section(header: Text(self.achievementsTitle)) {
+                    KxAchievementsGrid(snapshot: self.model.snapshot)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
+
                 if !self.model.snapshot.topArtists.isEmpty {
                     Section(header: Text(mpText("Top artists", "Топ исполнителей") + " · " + periodName(self.model.topPeriod))) {
                         ForEach(Array(self.model.snapshot.topArtists.enumerated()), id: \.element.name) { index, artist in
+                            NavigationLink(destination: KxArtistView(owner: self.model.owner, artist: artist.name, period: self.model.topPeriod, periodTitle: periodName(self.model.topPeriod))) {
                             HStack(spacing: 12) {
                                 Text("\(index + 1)").font(.headline).frame(width: 26).foregroundColor(index < 3 ? cardGradients[index][0] : .secondary)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -223,13 +461,14 @@ struct MusicStatsView: View {
                                 Spacer()
                                 Text(mpDuration(artist.listenedMs)).font(.subheadline.bold()).foregroundColor(.accentColor)
                             }
+                            }
                         }
                     }
                 }
 
                 Section(header: Text(mpText("Time in kx7", "Время в kx7")), footer: Text(mpText(
-                    "Counted while kx7 is open on the screen, separately for every account.",
-                    "Считается, пока kx7 открыт на экране, отдельно для каждого аккаунта."))) {
+                    "Counted while kx7 is open on the screen, separately for every account. With a daily limit kx7 reminds you to take a break once you pass it.",
+                    "Считается, пока kx7 открыт на экране, отдельно для каждого аккаунта. С лимитом kx7 напомнит сделать перерыв, когда вы его превысите."))) {
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                         ForEach(MusicStatsPeriod.allCases, id: \.rawValue) { period in
                             VStack(alignment: .leading, spacing: 4) {
@@ -245,6 +484,14 @@ struct MusicStatsView: View {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     WeekBars(values: self.model.snapshot.appLastWeekMs, days: self.model.snapshot.lastWeekDays, colors: [appGradients[0][0], appGradients[1][0]])
+                    Picker(mpText("Daily limit", "Лимит в день"), selection: Binding(get: { self.appLimit }, set: { value in
+                        KxGoals.appLimitMinutes = value
+                        self.appLimit = value
+                    })) {
+                        ForEach(KxGoals.appLimitChoices, id: \.self) { minutes in
+                            Text(KxGoals.appLimitName(minutes)).tag(minutes)
+                        }
+                    }
                 }
 
                 Section(header: Text(mpText("Account", "Аккаунт")), footer: Text(mpText(
@@ -270,7 +517,7 @@ struct MusicStatsView: View {
                     }
                 }
 
-                Section(header: Text(mpText("Top 10", "Топ-10") + " · " + periodName(self.model.topPeriod))) {
+                Section(header: Text(mpText("Top 10", "Топ-10") + " · " + periodName(self.model.topPeriod)), footer: Text(self.model.snapshot.top.isEmpty ? "" : mpText("Hold a track to remove it from the statistics.", "Удержите трек, чтобы убрать его из статистики."))) {
                     if self.model.snapshot.top.isEmpty {
                         Text(mpText("Nothing here yet. Play any track and it will show up within a second.", "Пока пусто. Включите любой трек, и он появится здесь через секунду."))
                             .foregroundColor(.secondary)
@@ -285,6 +532,13 @@ struct MusicStatsView: View {
                                 }
                                 Spacer()
                                 Text(mpDuration(track.listenedMs)).font(.subheadline.bold()).foregroundColor(.accentColor)
+                            }
+                            .contextMenu {
+                                Button(action: {
+                                    MusicStatsStore.shared.forgetTrack(owner: self.model.owner, key: track.key) { self.model.reload() }
+                                }) {
+                                    Label(mpText("Remove from statistics", "Убрать из статистики"), systemImage: "trash")
+                                }
                             }
                         }
                     }
@@ -330,6 +584,17 @@ struct MusicProSettingsView: View {
     @State private var styleResult: String?
     @State private var sleepLeft = MusicSleepTimer.shared.minutesLeft
     @State private var showSleepPicker = false
+    @State private var sleepEndOfTrack = MusicSleepTimer.shared.isEndOfTrack
+
+    private var sleepStatus: String {
+        if self.sleepEndOfTrack {
+            return mpText("End of the track", "До конца трека")
+        }
+        if self.sleepLeft > 0 {
+            return String(self.sleepLeft) + " " + mpText("min left", "мин осталось")
+        }
+        return mpText("Off", "Выкл.")
+    }
     @State private var discordResult: String?
     @State private var profileColor = KxPublicStyle.ownColor
     @State private var colorResult: String?
@@ -346,6 +611,10 @@ struct MusicProSettingsView: View {
     @State private var layoutFriendsBelow = KxTheme.friendsBelowFolders
     @State private var profileOrder = KxTheme.profileOrder
     @State private var language = KxLanguage.choice
+    @State private var hidePhone = KxPrivacy.hidePhone
+    @State private var confirmCalls = KxPrivacy.confirmCalls
+    @State private var hideStories = KxPrivacy.hideStories
+    @State private var hideTyping = KxPrivacy.hideTyping
 
     private func applyInterface() {
         MusicProHooks.applyDiscordStyle?({ error in
@@ -371,6 +640,7 @@ struct MusicProSettingsView: View {
     var body: some View {
         NavigationView {
             List {
+                KxWhatsNewSection()
                 Section(header: Text(mpText("kx7 language", "Язык kx7")), footer: Text(mpText(
                     "The language of kx7's own screens and settings. Telegram's texts follow Telegram's language.",
                     "Язык экранов и настроек kx7. Тексты Telegram идут по языку Telegram."))) {
@@ -397,6 +667,13 @@ struct MusicProSettingsView: View {
                         Text(result).font(.footnote).foregroundColor(.secondary)
                     }
                 }
+                KxLooksSection(applied: {
+                    self.uiAccentMode = KxTheme.accentMode
+                    self.uiCustom = KxTheme.uiColor(KxTheme.customColor)
+                    self.uiBackground = KxTheme.background
+                    self.uiSaved = KxTheme.savedIcon
+                    self.applyInterface()
+                })
                 Section(header: Text(mpText("Interface color", "Цвет интерфейса")), footer: Text(mpText(
                     "The accent colors buttons, links, switches and icons; the background colors chats, lists and settings. \"As my profile\" takes your profile color.",
                     "Акцент красит кнопки, ссылки, переключатели и иконки, фон — чаты, списки и настройки. «Как профиль» берёт цвет вашего профиля."))) {
@@ -470,6 +747,22 @@ struct MusicProSettingsView: View {
                     Toggle(mpText("People row below the folders", "Ряд собеседников под папками"), isOn: Binding(get: { self.layoutFriendsBelow }, set: { value in
                         self.layoutFriendsBelow = value
                         KxTheme.friendsBelowFolders = value
+                    }))
+                    Toggle(mpText("Hide stories", "Скрыть истории"), isOn: Binding(get: { self.hideStories }, set: { value in
+                        self.hideStories = value
+                        KxPrivacy.hideStories = value
+                    }))
+                    Toggle(mpText("Hide my number in Settings", "Скрывать мой номер в настройках"), isOn: Binding(get: { self.hidePhone }, set: { value in
+                        self.hidePhone = value
+                        KxPrivacy.hidePhone = value
+                    }))
+                    Toggle(mpText("Don't show that I'm typing", "Не показывать, что я печатаю"), isOn: Binding(get: { self.hideTyping }, set: { value in
+                        self.hideTyping = value
+                        KxPrivacy.hideTyping = value
+                    }))
+                    Toggle(mpText("Ask before calling", "Спрашивать перед звонком"), isOn: Binding(get: { self.confirmCalls }, set: { value in
+                        self.confirmCalls = value
+                        KxPrivacy.confirmCalls = value
                     }))
                 }
                 Section(header: Text(mpText("Name and profile color", "Цвет имени и профиля")), footer: Text(mpText(
@@ -580,7 +873,7 @@ struct MusicProSettingsView: View {
                         HStack {
                             Text(mpText("Sleep timer", "Таймер сна"))
                             Spacer()
-                            Text(self.sleepLeft > 0 ? "\(self.sleepLeft) " + mpText("min left", "мин осталось") : mpText("Off", "Выкл.")).foregroundColor(.secondary)
+                            Text(self.sleepStatus).foregroundColor(.secondary)
                         }
                     }
                     .actionSheet(isPresented: self.$showSleepPicker) {
@@ -588,10 +881,15 @@ struct MusicProSettingsView: View {
                             ActionSheet.Button.default(Text("\(minutes) " + mpText("min", "мин"))) {
                                 MusicSleepTimer.shared.start(minutes: minutes)
                                 self.sleepLeft = MusicSleepTimer.shared.minutesLeft
+                                self.sleepEndOfTrack = false
                             }
-                        } + [ActionSheet.Button.destructive(Text(mpText("Turn off", "Выключить"))) {
+                        } + [ActionSheet.Button.default(Text(mpText("When this track ends", "Когда закончится этот трек"))) {
+                            self.sleepEndOfTrack = MusicSleepTimer.shared.startEndOfTrack()
+                            self.sleepLeft = 0
+                        }, ActionSheet.Button.destructive(Text(mpText("Turn off", "Выключить"))) {
                             MusicSleepTimer.shared.cancel()
                             self.sleepLeft = 0
+                            self.sleepEndOfTrack = false
                         }, .cancel()])
                     }
                     Toggle(mpText("Music tab first in search", "Вкладка «Музыка» первой в поиске"), isOn: Binding(get: { self.musicTabFirst }, set: { value in
@@ -615,9 +913,12 @@ struct MusicProSettingsView: View {
                     EmptyView()
                 }
             }
-            .navigationBarTitle("kx7 Settings", displayMode: .inline)
+            .navigationBarTitle(mpText("kx7 Settings", "Настройки kx7"), displayMode: .inline)
             .navigationBarItems(trailing: Button(mpText("Close", "Закрыть"), action: self.close))
-            .onAppear { self.sleepLeft = MusicSleepTimer.shared.minutesLeft }
+            .onAppear {
+                self.sleepLeft = MusicSleepTimer.shared.minutesLeft
+                self.sleepEndOfTrack = MusicSleepTimer.shared.isEndOfTrack
+            }
         }
     }
 }

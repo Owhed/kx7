@@ -7087,7 +7087,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     public void onResume() {
         super.onResume();
         listViewTick();
-        if (kxTitleVersion != org.telegram.messenger.musicpro.KxStyle.version && logoDrawable != null && actionBar != null && getContext() != null) {
+        if (kxTitleVersion != org.telegram.messenger.musicpro.KxStyle.currentVersion() && logoDrawable != null && actionBar != null && getContext() != null) {
             kxApplyTitle(getContext());
             if (dialogStoriesCell != null) {
                 dialogStoriesCell.kxRefreshLogo();
@@ -12784,8 +12784,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         } else {
             // kx7: with Discord's column the row is always there, with the people you chat with instead of stories
             final boolean kxFriends = kxServerRail != null && org.telegram.messenger.musicpro.KxDiscord.friendsRow();
-            newVisibility = kxFriends || !onlySelfStories && getStoriesController().hasStories();
-            onlySelfStories = !kxFriends && getStoriesController().hasOnlySelfStories();
+            final boolean kxNoStories = !kxFriends && org.telegram.messenger.musicpro.KxDiscord.hideStories();
+            newVisibility = kxFriends || !kxNoStories && !onlySelfStories && getStoriesController().hasStories();
+            onlySelfStories = !kxFriends && !kxNoStories && getStoriesController().hasOnlySelfStories();
             if (kxFriends) {
                 dialogStoriesCell.kxEnableFriends(this);
             }

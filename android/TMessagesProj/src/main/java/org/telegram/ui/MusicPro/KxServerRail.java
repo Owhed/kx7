@@ -27,6 +27,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.musicpro.KxDiscord;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -138,12 +139,28 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
     @SuppressLint("NotifyDataSetChanged")
     private void reload() {
         chats.clear();
-        final ArrayList<TLRPC.Dialog> all = MessagesController.getInstance(account).getDialogs(0);
+        final MessagesController controller = MessagesController.getInstance(account);
+        final ArrayList<TLRPC.Dialog> all = controller.getDialogs(0);
+        final boolean hideMuted = KxDiscord.railHideMuted();
         for (int i = 0; i < all.size(); i++) {
             final TLRPC.Dialog d = all.get(i);
             if (!(d instanceof TLRPC.TL_dialogFolder) && DialogObject.isChatDialog(d.id)) {
+                if (hideMuted && controller.isDialogMuted(d.id, 0) && d.unread_mentions_count == 0) {
+                    continue;
+                }
                 chats.add(d);
             }
+        }
+        if (KxDiscord.railUnreadFirst()) {
+            // stable: the order of the chat list stays within the unread and the read ones
+            final ArrayList<TLRPC.Dialog> unread = new ArrayList<>();
+            final ArrayList<TLRPC.Dialog> read = new ArrayList<>();
+            for (TLRPC.Dialog d : chats) {
+                (d.unread_count > 0 || d.unread_mentions_count > 0 || d.unread_mark ? unread : read).add(d);
+            }
+            chats.clear();
+            chats.addAll(unread);
+            chats.addAll(read);
         }
         adapter.notifyDataSetChanged();
     }
@@ -260,7 +277,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
 
         void updateColors() {
             final GradientDrawable bg = new GradientDrawable();
-            bg.setShape(GradientDrawable.OVAL);
+            bg.setCornerRadius(dp(KxDiscord.railRadius()));
             bg.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
             icon.setBackground(bg);
             icon.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteGrayIcon));
@@ -272,6 +289,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         private final BackupImageView imageView;
         private final AvatarDrawable avatarDrawable = new AvatarDrawable();
         private final TextView badge;
+        private final GradientDrawable badgeBg = new GradientDrawable();
         private final Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private TLRPC.Dialog dialog;
@@ -280,7 +298,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             super(context);
             setWillNotDraw(false);
             imageView = new BackupImageView(context);
-            imageView.setRoundRadius(dp(24));
+            imageView.setRoundRadius(dp(KxDiscord.railRadius()));
             addView(imageView, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
 
             badge = new TextView(context);
@@ -290,7 +308,6 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             badge.setGravity(Gravity.CENTER);
             badge.setPadding(dp(4), 0, dp(4), 0);
             badge.setMinWidth(dp(18));
-            final GradientDrawable badgeBg = new GradientDrawable();
             badgeBg.setColor(0xFFF23F43);
             badgeBg.setCornerRadius(dp(9));
             badgeBg.setStroke(dp(2), 0xFF111214);
@@ -316,7 +333,13 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             }
             if (d.unread_mentions_count > 0) {
                 badge.setVisibility(VISIBLE);
+                badgeBg.setColor(0xFFF23F43);
                 badge.setText(d.unread_mentions_count > 99 ? "99+" : String.valueOf(d.unread_mentions_count));
+            } else if (KxDiscord.railCounts() && d.unread_count > 0) {
+                // muted chats grey, the others in the accent
+                badge.setVisibility(VISIBLE);
+                badgeBg.setColor(MessagesController.getInstance(account).isDialogMuted(d.id, 0) ? 0xFF80848E : Theme.getColor(Theme.key_featuredStickers_addButton));
+                badge.setText(d.unread_count > 999 ? "999+" : String.valueOf(d.unread_count));
             } else {
                 badge.setVisibility(GONE);
             }

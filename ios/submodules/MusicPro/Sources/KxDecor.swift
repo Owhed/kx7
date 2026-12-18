@@ -27,6 +27,13 @@ public enum KxDecor {
         [0x7C4DFF, 0x40C4FF, 0x7C4DFF],
         [0xFF3D00, 0xFFC400, 0xFF6D00, 0xFF3D00],
         [0xFF4081, 0xFF80AB, 0xF50057, 0xFF4081],
+        // kx7 1.3: aurora, cyberpunk, ocean, lava, pastel, shadow
+        [0x00F5A0, 0x00D9F5, 0x7B61FF, 0x00F5A0],
+        [0xFF2A6D, 0x05D9E8, 0xFF2A6D],
+        [0x0077B6, 0x90E0EF, 0x00B4D8, 0x0077B6],
+        [0xFF0000, 0xFF7300, 0x7A0000, 0xFF0000],
+        [0xFFB5E8, 0xB5DEFF, 0xC5FFB5, 0xFFF5B5, 0xFFB5E8],
+        [0x000000, 0x434343, 0x000000, 0x8E8E8E, 0x000000],
     ]
 
     /// The shape a frame adds outside the ring: 0 none, 1 crown, 2 cat ears, 3 halo, 4 horns, 5 stars, 6 flames, 7 hearts.
@@ -35,18 +42,23 @@ public enum KxDecor {
     /// Profile effects: an animation over the profile header. Index 0 is "none".
     public static let effectNames: [(String, String)] = [
         ("None", "Без эффекта"), ("Snow", "Снег"), ("Sparkles", "Искры"), ("Hearts", "Сердечки"),
-        ("Confetti", "Конфетти"), ("Embers", "Угольки"), ("Petals", "Лепестки"),
+        ("Confetti", "Конфетти"), ("Embers", "Угольки"), ("Petals", "Лепестки"), ("Bubbles", "Пузыри"),
+        ("Music notes", "Ноты"), ("Fireflies", "Светлячки"), ("Rain", "Дождь"), ("Starry sky", "Звёздное небо"),
     ]
 
     /// Nameplates: a gradient behind the name in lists. Index 0 is "none".
     public static let nameplates: [[UInt32]] = [
         [], [0x5865F2, 0xB45CFF], [0xFF5F6D, 0xFFC371], [0x11998E, 0x38EF7D], [0x2193B0, 0x6DD5ED],
         [0xEE0979, 0xFF6A00], [0x8E2DE2, 0x4A00E0], [0xF7971E, 0xFFD200], [0xFF9A9E, 0xFAD0C4],
+        [0x00F5A0, 0x00D9F5], [0xFF2A6D, 0x05D9E8], [0xB76E79, 0xF7D1CD], [0x232526, 0x414345],
+        [0xFC466B, 0x3F5EFB], [0xF953C6, 0xB91D73], [0x56AB2F, 0xA8E063], [0xDA4453, 0x89216B],
     ]
 
     public static let nameplateNames: [(String, String)] = [
         ("None", "Без плашки"), ("Blurple", "Блёрпл"), ("Sunset", "Закат"), ("Mint", "Мята"), ("Sky", "Небо"),
         ("Lava", "Лава"), ("Galaxy", "Галактика"), ("Gold", "Золото"), ("Peach", "Персик"),
+        ("Aurora", "Северное сияние"), ("Cyberpunk", "Киберпанк"), ("Rose", "Роза"), ("Midnight", "Полночь"),
+        ("Neon", "Неон"), ("Candy", "Конфета"), ("Lime", "Лайм"), ("Wine", "Вино"),
     ]
 
     /// The banner "your public photo" (kx7 for Android shows that photo; here the header takes dark colors).
@@ -75,6 +87,8 @@ public enum KxDecor {
         ("Gold", "Золото"), ("Sakura", "Сакура"), ("Toxic", "Токсик"), ("Void", "Бездна"), ("Silver", "Серебро"),
         ("Blood", "Кровь"), ("Crown", "Корона"), ("Cat ears", "Кошачьи ушки"), ("Halo", "Нимб"), ("Horns", "Рожки"),
         ("Stars", "Звёзды"), ("Flames", "Пламя"), ("Hearts", "Сердечки"),
+        ("Aurora", "Северное сияние"), ("Cyberpunk", "Киберпанк"), ("Ocean", "Океан"), ("Lava", "Лава"),
+        ("Pastel", "Пастель"), ("Shadow", "Тень"),
     ]
 
     /// Profile backgrounds: edge, center and pattern colors of the profile header. Index 0 is "none".
@@ -90,12 +104,23 @@ public enum KxDecor {
         [0x0B0B0F, 0x2B2D31, 0x80848E],
         [0x0E3A5B, 0x00B4DB, 0xB3F0FF],
         [0x3A1C71, 0xD76D77, 0xFFAF7B],
+        [0x061A2B, 0x00A389, 0x7BFFD9],
+        [0x1A0033, 0xFF2A6D, 0x05D9E8],
+        [0x0B2614, 0x2D6A4F, 0x95D5B2],
+        [0x5C2E2E, 0xB76E79, 0xF7D1CD],
+        [0x1B3A4B, 0x8ECAE6, 0xF1FAFF],
+        [0x4A1942, 0xC3447A, 0xFFC2D9],
+        [0x3E2723, 0x8B5E3C, 0xE8CBA8],
+        [0x2E1065, 0x7C3AED, 0xC4B5FD],
+        [0x1A2E05, 0x65A30D, 0xD9F99D],
     ]
 
     public static let bannerNames: [(String, String)] = [
         ("None", "Без фона"), ("Blurple", "Блёрпл"), ("Deep sea", "Глубина"), ("Purple night", "Фиолетовая ночь"),
         ("Crimson", "Багровый"), ("Emerald", "Изумруд"), ("Pink", "Розовый"), ("Golden sunset", "Золотой закат"),
         ("Midnight", "Полночь"), ("Ocean", "Океан"), ("Dusk", "Сумерки"),
+        ("Aurora", "Северное сияние"), ("Cyberpunk", "Киберпанк"), ("Forest", "Лес"), ("Rose gold", "Розовое золото"),
+        ("Arctic", "Арктика"), ("Berry", "Ягоды"), ("Coffee", "Кофе"), ("Amethyst", "Аметист"), ("Lime", "Лайм"),
     ]
 
     public static func isValidFrame(_ id: Int) -> Bool {
@@ -139,7 +164,7 @@ public enum KxDecor {
             let c = context.cgContext
             c.setFillColor(color.cgColor)
             switch effect {
-            case 2:
+            case 2, 11:
                 let path = UIBezierPath()
                 for k in 0 ..< 8 {
                     let angle = -CGFloat.pi / 2.0 + CGFloat(k) * CGFloat.pi / 4.0
@@ -166,6 +191,22 @@ public enum KxDecor {
                 c.fill(CGRect(x: 3.0, y: 6.0, width: 10.0, height: 4.0))
             case 6:
                 c.fillEllipse(in: CGRect(x: 2.0, y: 5.0, width: 12.0, height: 6.0))
+            case 7:
+                c.setStrokeColor(color.cgColor)
+                c.setLineWidth(1.2)
+                c.strokeEllipse(in: CGRect(x: 2.0, y: 2.0, width: 12.0, height: 12.0))
+                c.setFillColor(UIColor.white.withAlphaComponent(0.7).cgColor)
+                c.fillEllipse(in: CGRect(x: 4.5, y: 4.5, width: 3.0, height: 3.0))
+            case 8:
+                let note = NSAttributedString(string: "♪", attributes: [.font: UIFont.systemFont(ofSize: 14.0, weight: .bold), .foregroundColor: color])
+                note.draw(at: CGPoint(x: 3.0, y: -1.0))
+            case 9:
+                c.setFillColor(color.withAlphaComponent(0.25).cgColor)
+                c.fillEllipse(in: CGRect(x: 1.0, y: 1.0, width: 14.0, height: 14.0))
+                c.setFillColor(color.cgColor)
+                c.fillEllipse(in: CGRect(x: 6.0, y: 6.0, width: 4.0, height: 4.0))
+            case 10:
+                c.fill(CGRect(x: 7.3, y: 1.0, width: 1.4, height: 14.0))
             default:
                 c.fillEllipse(in: CGRect(x: 4.0, y: 4.0, width: 8.0, height: 8.0))
             }
@@ -180,10 +221,16 @@ public enum KxDecor {
         }
         let layer = CAEmitterLayer()
         layer.frame = CGRect(origin: CGPoint(), size: size)
-        let rising = effect == 5
+        let rising = effect == 5 || effect == 7 || effect == 8
         layer.emitterShape = .line
         layer.emitterPosition = CGPoint(x: size.width / 2.0, y: rising ? size.height + 8.0 : -8.0)
         layer.emitterSize = CGSize(width: size.width, height: 1.0)
+        if effect == 9 || effect == 11 {
+            // fireflies and stars are born anywhere over the area, not at an edge
+            layer.emitterShape = .rectangle
+            layer.emitterPosition = CGPoint(x: size.width / 2.0, y: size.height / 2.0)
+            layer.emitterSize = size
+        }
         layer.masksToBounds = true
         let palette: [UIColor]
         switch effect {
@@ -192,6 +239,11 @@ public enum KxDecor {
         case 3: palette = [color(0xFF4081), color(0xFF80AB)]
         case 4: palette = [color(0x5865F2), color(0xFFD54F), color(0xFF4081), color(0x23A55A), color(0x40C4FF)]
         case 5: palette = [color(0xFF6D00), color(0xFFC400)]
+        case 7: palette = [color(0x80D8FF), .white]
+        case 8: palette = [color(0xB45CFF), color(0x5865F2), .white]
+        case 9: palette = [color(0xE6FF5C), color(0xFFFFB0)]
+        case 10: palette = [color(0xB3E5FC)]
+        case 11: palette = [.white, color(0xBBDEFB)]
         default: palette = [color(0xFFB7C5), color(0xFF8FAB)]
         }
         layer.emitterCells = palette.map { tint in
@@ -207,6 +259,45 @@ public enum KxDecor {
             cell.scale = effect == 1 || effect == 5 ? 0.35 : 0.6
             cell.scaleRange = 0.25
             cell.alphaSpeed = -0.04
+            if effect == 9 {
+                // fireflies: slow, wandering everywhere, blinking
+                cell.velocity = 8.0
+                cell.velocityRange = 6.0
+                cell.emissionRange = CGFloat.pi * 2.0
+                cell.alphaRange = 0.6
+                cell.alphaSpeed = -0.12
+                cell.lifetime = 8.0
+                cell.scale = 0.7
+            }
+            if effect == 10 {
+                // rain: fast and slightly slanted
+                cell.velocity = 160.0
+                cell.velocityRange = 40.0
+                cell.emissionLongitude = CGFloat.pi / 2.0 + 0.15
+                cell.emissionRange = 0.02
+                cell.lifetime = Float(size.height / 120.0) + 0.5
+                cell.birthRate = 30.0
+                cell.scale = 0.7
+                cell.alphaSpeed = 0.0
+            }
+            if effect == 11 {
+                // starry sky: stars that stay in place, appear and fade
+                cell.velocity = 0.0
+                cell.velocityRange = 1.0
+                cell.emissionRange = CGFloat.pi * 2.0
+                cell.birthRate = 5.0
+                cell.lifetime = 4.0
+                cell.lifetimeRange = 2.0
+                cell.alphaRange = 0.5
+                cell.alphaSpeed = -0.2
+                cell.scale = 0.45
+                cell.scaleRange = 0.3
+            }
+            if effect == 8 {
+                cell.scale = 0.8
+                cell.spin = 0.3
+                cell.spinRange = 0.8
+            }
             if effect == 4 || effect == 6 {
                 cell.spin = 1.5
                 cell.spinRange = 3.0

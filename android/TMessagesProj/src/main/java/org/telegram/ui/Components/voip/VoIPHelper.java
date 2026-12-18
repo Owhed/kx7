@@ -74,7 +74,25 @@ public class VoIPHelper {
 
 	private static final int VOIP_SUPPORT_ID = 4244000;
 
+	private static boolean kxCallConfirmed; // kx7: "Ask before calling" was answered
+
 	public static void startCall(TLRPC.User user, boolean videoCall, boolean canVideoCall, final Activity activity, TLRPC.UserFull userFull, AccountInstance accountInstance) {
+		if (org.telegram.messenger.musicpro.KxDiscord.confirmCalls() && !kxCallConfirmed && activity != null && user != null) {
+			new AlertDialog.Builder(activity)
+					.setTitle(videoCall ? org.telegram.messenger.musicpro.MusicProText.t("Start a video call?", "Начать видеозвонок?") : org.telegram.messenger.musicpro.MusicProText.t("Start a call?", "Позвонить?"))
+					.setMessage(org.telegram.messenger.UserObject.getUserName(user))
+					.setPositiveButton(org.telegram.messenger.musicpro.MusicProText.t("Call", "Позвонить"), (d, w) -> {
+						kxCallConfirmed = true;
+						try {
+							startCall(user, videoCall, canVideoCall, activity, userFull, accountInstance);
+						} finally {
+							kxCallConfirmed = false;
+						}
+					})
+					.setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+					.show();
+			return;
+		}
 		if (accountInstance == null ? MessagesController.getInstance(UserConfig.selectedAccount).isFrozen() : accountInstance.getMessagesController().isFrozen()) {
 			AccountFrozenAlert.show(accountInstance == null ? UserConfig.selectedAccount : accountInstance.getCurrentAccount());
 			return;

@@ -69,7 +69,25 @@ public class KxCustomizeActivity extends UniversalFragment {
     private static final int ID_LAYOUT_FRIENDS = 22;
     private static final int ID_LAYOUT_PANEL = 23;
     private static final int ID_PROFILE_ORDER = 24;
+    private static final int ID_LOOK_SURPRISE = 25;
+    private static final int ID_LOOK_SHARE = 26;
+    private static final int ID_LOOK_PASTE = 27;
+    private static final int ID_RAIL_SHAPE = 28;
+    private static final int ID_RAIL_HIDE_MUTED = 29;
+    private static final int ID_RAIL_UNREAD_FIRST = 30;
+    private static final int ID_HIDE_STORIES = 31;
+    private static final int ID_TITLE_FONT = 32;
+    private static final int ID_DAILY_COLOR = 33;
+    private static final int ID_NIGHT_BLACK = 34;
+    private static final int ID_RAIL_COUNTS = 35;
+    private static final int ID_MY_LOOK_SAVE = 36;
+    private static final int ID_PANEL_TRACK = 37;
+    private static final int ID_TITLE_GREETING_NOW = 38;
+    private static final int ID_BACKUP_EXPORT = 39;
+    private static final int ID_BACKUP_IMPORT = 40;
+    private static final int ID_MY_LOOK_BASE = 300;
     private static final int ID_WALLPAPER_BASE = 100;
+    private static final int ID_LOOK_BASE = 200;
 
     private boolean publicBusy;
 
@@ -118,6 +136,8 @@ public class KxCustomizeActivity extends UniversalFragment {
                 return t("Your text", "Свой текст");
             case KxStyle.TITLE_LOGO_TELEGRAM:
                 return t("Telegram logo", "Логотип Telegram");
+            case KxStyle.TITLE_GREETING:
+                return t("Greeting by the time of day", "Приветствие по времени суток");
             default:
                 return t("kx7 logo", "Логотип kx7");
         }
@@ -155,10 +175,40 @@ public class KxCustomizeActivity extends UniversalFragment {
 
         items.add(UItem.asHeader(t("Layout", "Расположение")));
         items.add(UItem.asCheck(ID_LAYOUT_RAIL_RIGHT, t("Column on the right", "Колонка справа")).setChecked(KxDiscord.railRight()));
+        items.add(UItem.asButton(ID_RAIL_SHAPE, R.drawable.msg_groups, t("Icons in the column", "Иконки в колонке"), KxDiscord.railShapeName(KxDiscord.railShape())));
+        items.add(UItem.asCheck(ID_RAIL_HIDE_MUTED, t("Hide muted chats from the column", "Скрывать заглушённые из колонки")).setChecked(KxDiscord.railHideMuted()));
+        items.add(UItem.asCheck(ID_RAIL_UNREAD_FIRST, t("Unread chats first in the column", "Непрочитанные первыми в колонке")).setChecked(KxDiscord.railUnreadFirst()));
+        items.add(UItem.asCheck(ID_RAIL_COUNTS, t("Unread counts in the column", "Число непрочитанных в колонке")).setChecked(KxDiscord.railCounts()));
+        items.add(UItem.asCheck(ID_PANEL_TRACK, t("Playing track in the bottom panel", "Играющий трек в нижней панели")).setChecked(KxDiscord.panelTrack()));
         items.add(UItem.asCheck(ID_LAYOUT_FRIENDS, t("People row at the top", "Ряд собеседников сверху")).setChecked(KxDiscord.friendsRow()));
+        items.add(UItem.asCheck(ID_HIDE_STORIES, t("Hide stories", "Скрыть истории")).setChecked(KxDiscord.hideStories()));
         items.add(UItem.asCheck(ID_LAYOUT_PANEL, t("Your panel at the bottom", "Ваша панель снизу")).setChecked(KxDiscord.userPanel()));
         items.add(UItem.asButton(ID_PROFILE_ORDER, R.drawable.msg_contacts, t("Profile rows", "Строки в профиле"), KxDiscord.profileOrderName(KxDiscord.profileOrderSetting())));
         items.add(UItem.asShadow(t("The column, the row and the panel change after the app restarts.", "Колонка, ряд и панель меняются после перезапуска приложения.")));
+
+        items.add(UItem.asHeader(t("Ready-made looks", "Готовые образы")));
+        for (int i = 0; i < KxTheme.LOOK_NAMES.length; i++) {
+            final int color = KxTheme.LOOK_ACCENTS[i] == 0 ? 0xFF5865F2 : KxTheme.LOOK_ACCENTS[i];
+            final UItem look = UItem.asButton(ID_LOOK_BASE + i, swatch(new int[]{color, color}), t(KxTheme.LOOK_NAMES[i][0], KxTheme.LOOK_NAMES[i][1]));
+            look.textValue = backgroundName(KxTheme.LOOK_BACKGROUNDS[i]);
+            items.add(look);
+        }
+        final java.util.ArrayList<String> myLooks = KxTheme.myLooks();
+        for (int i = 0; i < myLooks.size(); i++) {
+            final int color = KxTheme.lookCodeColor(myLooks.get(i));
+            final UItem mine = UItem.asButton(ID_MY_LOOK_BASE + i, swatch(new int[]{color, color}), t("My look ", "Мой образ ") + (i + 1));
+            mine.textValue = myLooks.get(i);
+            items.add(mine);
+        }
+        items.add(UItem.asButton(ID_MY_LOOK_SAVE, R.drawable.msg_saved, t("Save my current look", "Сохранить текущий образ")));
+        items.add(UItem.asButton(ID_LOOK_SURPRISE, R.drawable.msg_colors, t("Surprise me", "Удиви меня")));
+        items.add(UItem.asCheck(ID_DAILY_COLOR, t("Color of the day", "Цвет дня")).setChecked(KxTheme.dailyColor()));
+        items.add(UItem.asCheck(ID_NIGHT_BLACK, t("Black at night (22:00–7:00)", "Чёрный фон ночью (22:00–7:00)")).setChecked(KxTheme.nightBlack()));
+        items.add(UItem.asButton(ID_LOOK_SHARE, R.drawable.msg_share, t("Share my look", "Поделиться образом"), KxTheme.lookCode()));
+        items.add(UItem.asButton(ID_LOOK_PASTE, R.drawable.msg_copy, t("Apply a look code", "Применить код образа")));
+        items.add(UItem.asShadow(t(
+                "A look sets the accent and the background at once. Save up to 6 of your own looks to switch between them. «Color of the day» picks a new accent every day. Share your look as a code: kx7 on Android and on iPhone can apply it.",
+                "Образ ставит акцент и фон сразу. Сохраните до 6 своих образов, чтобы переключаться между ними. «Цвет дня» каждый день ставит новый акцент. Поделитесь своим образом кодом: его примет kx7 и на Android, и на iPhone.")));
 
         items.add(UItem.asHeader(t("Interface color", "Цвет интерфейса")));
         items.add(UItem.asButton(ID_UI_ACCENT, R.drawable.msg_colors, t("Accent", "Акцент"), accentName()));
@@ -171,9 +221,14 @@ public class KxCustomizeActivity extends UniversalFragment {
 
         items.add(UItem.asHeader(t("Chat list title", "Заголовок списка чатов")));
         items.add(UItem.asButton(ID_TITLE_MODE, R.drawable.msg_edit, t("Show", "Показывать"), titleModeName(mode)));
-        if (mode == KxStyle.TITLE_TEXT) {
-            items.add(UItem.asButton(ID_TITLE_TEXT, R.drawable.msg_text_outlined, t("Text", "Текст"), KxStyle.titleText()));
+        if (mode == KxStyle.TITLE_TEXT || mode == KxStyle.TITLE_GREETING) {
+            if (mode == KxStyle.TITLE_TEXT) {
+                items.add(UItem.asButton(ID_TITLE_TEXT, R.drawable.msg_text_outlined, t("Text", "Текст"), KxStyle.titleText()));
+            } else {
+                items.add(UItem.asButton(ID_TITLE_GREETING_NOW, R.drawable.msg_text_outlined, t("Now", "Сейчас"), KxStyle.greeting()));
+            }
             items.add(UItem.asButton(ID_TITLE_GRADIENT, R.drawable.msg_colors, t("Text style", "Стиль текста"), KxStyle.gradientName(KxStyle.titleGradient())));
+            items.add(UItem.asButton(ID_TITLE_FONT, R.drawable.msg_text_outlined, t("Font", "Шрифт"), KxStyle.fontName(KxStyle.titleFont())));
         }
         items.add(UItem.asShadow(t(
                 "Like Nitro display name styles: put your own text with a gradient at the top of the chat list. Only you see it.",
@@ -236,10 +291,62 @@ public class KxCustomizeActivity extends UniversalFragment {
         items.add(UItem.asShadow(t(
                 "Profile effects and animated avatars from Nitro need Telegram's servers, so other people could not see them; kx7 changes only what is shown on this phone.",
                 "Эффекты профиля и анимированные аватарки, как в Nitro, требуют серверов Telegram, и другие люди их бы не увидели. kx7 меняет только то, что показывается на этом телефоне.")));
+
+        items.add(UItem.asHeader(t("Settings backup", "Копия настроек")));
+        items.add(UItem.asButton(ID_BACKUP_EXPORT, R.drawable.msg_share, t("Share my kx7 settings", "Поделиться настройками kx7")));
+        items.add(UItem.asButton(ID_BACKUP_IMPORT, R.drawable.msg_download, t("Paste a settings code", "Вставить код настроек")));
+        items.add(UItem.asShadow(t(
+                "All kx7 looks and switches as one code: send it to Saved Messages and paste it on a new phone. Statistics are not in it.",
+                "Все образы и переключатели kx7 одним кодом: отправьте его в «Избранное» и вставьте на новом телефоне. Статистики в нём нет.")));
+    }
+
+    private void showBackupImport() {
+        final Context context = getContext();
+        final EditTextBoldCursor editText = new EditTextBoldCursor(context);
+        editText.setHint("KX7SET:…");
+        editText.setMaxLines(4);
+        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, getResourceProvider()));
+        editText.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        editText.setLineColors(Theme.getColor(Theme.key_dialogInputField, getResourceProvider()),
+                Theme.getColor(Theme.key_dialogInputFieldActivated, getResourceProvider()),
+                Theme.getColor(Theme.key_text_RedBold, getResourceProvider()));
+        editText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14);
+        editText.setBackground(null);
+        editText.setPadding(0, dp(6), 0, dp(6));
+        try {
+            final android.content.ClipboardManager clipboard = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (clipboard != null && clipboard.hasPrimaryClip() && clipboard.getPrimaryClip() != null && clipboard.getPrimaryClip().getItemCount() > 0) {
+                final CharSequence clip = clipboard.getPrimaryClip().getItemAt(0).getText();
+                if (clip != null && clip.toString().contains("KX7SET:")) {
+                    editText.setText(clip);
+                }
+            }
+        } catch (Throwable ignore) {
+        }
+        final FrameLayout container = new FrameLayout(context);
+        container.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 24, 6, 24, 0));
+        final AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
+        builder.setTitle(t("Paste a settings code", "Вставить код настроек"));
+        builder.setMessage(t("Your current kx7 looks and switches will be replaced by the ones in the code.", "Текущие образы и переключатели kx7 заменятся теми, что в коде."));
+        builder.setView(container);
+        builder.setPositiveButton(t("Apply", "Применить"), (dialog, which) -> {
+            final int n = org.telegram.messenger.musicpro.KxBackup.importCode(editText.getText() == null ? "" : editText.getText().toString());
+            if (n < 0) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("This is not a kx7 settings code", "Это не код настроек kx7")).show();
+                return;
+            }
+            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.didSetNewTheme, false, false);
+            listView.adapter.update(true);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Settings applied: ", "Настроек применено: ") + n,
+                    t("Restart kx7 if something has not changed yet.", "Перезапустите kx7, если что-то ещё не поменялось.")).show();
+        });
+        builder.setNegativeButton(t("Cancel", "Отмена"), null);
+        showDialog(builder.create());
     }
 
     private void showTitleModePicker() {
-        final int[] modes = {KxStyle.TITLE_LOGO_KX7, KxStyle.TITLE_TEXT, KxStyle.TITLE_LOGO_TELEGRAM};
+        final int[] modes = {KxStyle.TITLE_LOGO_KX7, KxStyle.TITLE_TEXT, KxStyle.TITLE_GREETING, KxStyle.TITLE_LOGO_TELEGRAM};
         final CharSequence[] labels = new CharSequence[modes.length];
         for (int i = 0; i < modes.length; i++) {
             labels[i] = titleModeName(modes[i]);
@@ -515,8 +622,190 @@ public class KxCustomizeActivity extends UniversalFragment {
         }
     }
 
+    private void shareLookCode() {
+        final String code = KxTheme.lookCode();
+        AndroidUtilities.addToClipboard(code);
+        try {
+            final android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            intent.setType("text/plain");
+            intent.putExtra(android.content.Intent.EXTRA_TEXT, t("My kx7 look: ", "Мой образ kx7: ") + code);
+            getParentActivity().startActivity(android.content.Intent.createChooser(intent, null));
+        } catch (Exception e) {
+            FileLog.e(e);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.copy, t("Code copied", "Код скопирован")).show();
+        }
+    }
+
+    private void showLookCodeEditor() {
+        final Context context = getContext();
+        final EditTextBoldCursor editText = new EditTextBoldCursor(context);
+        final android.content.ClipboardManager clipboard = (android.content.ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        try {
+            if (clipboard != null && clipboard.hasPrimaryClip() && clipboard.getPrimaryClip().getItemCount() > 0) {
+                final CharSequence clip = clipboard.getPrimaryClip().getItemAt(0).coerceToText(context);
+                if (clip != null && clip.toString().toUpperCase(java.util.Locale.US).contains("KX7:")) {
+                    editText.setText(clip);
+                }
+            }
+        } catch (Exception ignore) {
+        }
+        editText.setHint("KX7:2EF444430");
+        editText.setSingleLine(true);
+        editText.setTextColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        editText.setHintTextColor(Theme.getColor(Theme.key_dialogTextHint, getResourceProvider()));
+        editText.setCursorColor(Theme.getColor(Theme.key_dialogTextBlack, getResourceProvider()));
+        editText.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18);
+        editText.setBackground(null);
+        final FrameLayout container = new FrameLayout(context);
+        container.addView(editText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 24, 6, 24, 0));
+        final AlertDialog.Builder builder = new AlertDialog.Builder(context, getResourceProvider());
+        builder.setTitle(t("Look code", "Код образа"));
+        builder.setView(container);
+        builder.setPositiveButton(t("Apply", "Применить"), (dialog, which) -> {
+            if (KxTheme.applyLookCode(editText.getText() == null ? null : editText.getText().toString())) {
+                listView.adapter.update(true);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.done, t("Look applied", "Образ применён")).show();
+            } else {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("No kx7 look code here", "Здесь нет кода образа kx7")).show();
+            }
+        });
+        builder.setNegativeButton(t("Cancel", "Отмена"), null);
+        showDialog(builder.create());
+        editText.requestFocus();
+        AndroidUtilities.runOnUIThread(() -> AndroidUtilities.showKeyboard(editText), 200);
+    }
+
     @Override
     protected void onClick(UItem item, View view, int position, float x, float y) {
+        if (item.id == ID_BACKUP_EXPORT) {
+            final String code = org.telegram.messenger.musicpro.KxBackup.export();
+            if (code == null || getParentActivity() == null) {
+                return;
+            }
+            final android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_SEND);
+            intent.setType("text/plain");
+            intent.putExtra(android.content.Intent.EXTRA_TEXT, t("My kx7 settings (kx7 → Customization → Paste a settings code):\n", "Мои настройки kx7 (kx7 → Кастомизация → Вставить код настроек):\n") + code);
+            getParentActivity().startActivity(android.content.Intent.createChooser(intent, t("Share settings", "Поделиться настройками")));
+            return;
+        }
+        if (item.id == ID_BACKUP_IMPORT) {
+            showBackupImport();
+            return;
+        }
+        if (item.id >= ID_LOOK_BASE && item.id < ID_LOOK_BASE + KxTheme.LOOK_NAMES.length) {
+            KxTheme.applyLook(item.id - ID_LOOK_BASE);
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_MY_LOOK_SAVE) {
+            final boolean saved = KxTheme.saveMyLook();
+            listView.adapter.update(true);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.done, saved ? t("Look saved", "Образ сохранён") : t("This look is saved already", "Этот образ уже сохранён")).show();
+            return;
+        }
+        if (item.id >= ID_MY_LOOK_BASE && item.id < ID_MY_LOOK_BASE + 6) {
+            final java.util.ArrayList<String> looks = KxTheme.myLooks();
+            final int index = item.id - ID_MY_LOOK_BASE;
+            if (index >= looks.size()) {
+                return;
+            }
+            final String code = looks.get(index);
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(t("My look ", "Мой образ ") + (index + 1));
+            builder.setMessage(code);
+            builder.setPositiveButton(t("Apply", "Применить"), (d, w) -> {
+                KxTheme.applyLookCode(code);
+                listView.adapter.update(true);
+            });
+            builder.setNegativeButton(t("Delete", "Удалить"), (d, w) -> {
+                KxTheme.removeMyLook(code);
+                listView.adapter.update(true);
+            });
+            showDialog(builder.create());
+            return;
+        }
+        if (item.id == ID_PANEL_TRACK) {
+            KxDiscord.setPanelTrack(!KxDiscord.panelTrack());
+            listView.adapter.update(true);
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.messagePlayingPlayStateChanged, 0);
+            return;
+        }
+        if (item.id == ID_RAIL_COUNTS) {
+            KxDiscord.setRailCounts(!KxDiscord.railCounts());
+            listView.adapter.update(true);
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogsNeedReload);
+            return;
+        }
+        if (item.id == ID_NIGHT_BLACK) {
+            KxTheme.setNightBlack(!KxTheme.nightBlack());
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_DAILY_COLOR) {
+            KxTheme.setDailyColor(!KxTheme.dailyColor());
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_TITLE_FONT) {
+            final CharSequence[] names = new CharSequence[KxStyle.FONT_NAMES.length];
+            for (int i = 0; i < names.length; i++) {
+                final android.text.SpannableString name = new android.text.SpannableString(KxStyle.fontName(i));
+                name.setSpan(new org.telegram.ui.Components.TypefaceSpan(KxStyle.fontTypeface(i)), 0, name.length(), 0);
+                names[i] = name;
+            }
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(t("Font", "Шрифт"));
+            builder.setItems(names, (d, which) -> {
+                KxStyle.setTitleFont(which);
+                listView.adapter.update(true);
+            });
+            showDialog(builder.create());
+            return;
+        }
+        if (item.id == ID_HIDE_STORIES) {
+            KxDiscord.setHideStories(!KxDiscord.hideStories());
+            listView.adapter.update(true);
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info, t("Restart the app to see it", "Перезапустите приложение, чтобы увидеть")).show();
+            return;
+        }
+        if (item.id == ID_RAIL_HIDE_MUTED || item.id == ID_RAIL_UNREAD_FIRST) {
+            if (item.id == ID_RAIL_HIDE_MUTED) {
+                KxDiscord.setRailHideMuted(!KxDiscord.railHideMuted());
+            } else {
+                KxDiscord.setRailUnreadFirst(!KxDiscord.railUnreadFirst());
+            }
+            listView.adapter.update(true);
+            NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogsNeedReload);
+            return;
+        }
+        if (item.id == ID_RAIL_SHAPE) {
+            final CharSequence[] names = new CharSequence[3];
+            for (int i = 0; i < 3; i++) {
+                names[i] = KxDiscord.railShapeName(i);
+            }
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(t("Icons in the column", "Иконки в колонке"));
+            builder.setItems(names, (d, which) -> {
+                KxDiscord.setRailShape(which);
+                listView.adapter.update(true);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, t("Restart the app to see it", "Перезапустите приложение, чтобы увидеть")).show();
+            });
+            showDialog(builder.create());
+            return;
+        }
+        if (item.id == ID_LOOK_SURPRISE) {
+            KxTheme.surprise();
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_LOOK_SHARE) {
+            shareLookCode();
+            return;
+        }
+        if (item.id == ID_LOOK_PASTE) {
+            showLookCodeEditor();
+            return;
+        }
         if (item.id == ID_UI_ACCENT) {
             showAccentPicker();
             return;

@@ -9539,6 +9539,9 @@ public class MessagesController extends BaseController implements NotificationCe
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
             return false;
         }
+        if (org.telegram.messenger.musicpro.KxDiscord.hideTyping()) {
+            return false; // kx7 "Don't show that I'm typing"
+        }
         final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
         if (dialogId == selfId) {
             return false;

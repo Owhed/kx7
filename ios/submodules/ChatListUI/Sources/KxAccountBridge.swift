@@ -80,6 +80,12 @@ public enum KxAccountBridge {
             self.applyDiscordStyle(onlyIfInUse: true, completion: { _ in })
         }
         UserDefaults.standard.set(true, forKey: "kx7.interfacePageApplied")
+        let dailyChanged = KxTheme.takeDailyColorIfNeeded()
+        let nightChanged = KxTheme.takeNightBlackIfNeeded()
+        if dailyChanged || nightChanged {
+            // kx7 "Color of the day" and "Black at night", only while the kx7 look is in use
+            self.applyDiscordStyle(onlyIfInUse: true, completion: { _ in })
+        }
         self.sync(upload: false, force: false, completion: nil)
         self.ensurePublicStyle()
         self.startPresenceTracking(context)
