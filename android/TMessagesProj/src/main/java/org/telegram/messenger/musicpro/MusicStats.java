@@ -543,7 +543,12 @@ public final class MusicStats {
         if (value == null) {
             return "";
         }
-        return "\"" + value.replace("\"", "\"\"").replace('\n', ' ') + "\"";
+        String text = value.replace('\n', ' ').replace('\r', ' ');
+        // a title from a file's tags must not run as a spreadsheet formula
+        if (!text.isEmpty() && "=+-@\t".indexOf(text.charAt(0)) >= 0) {
+            text = "'" + text;
+        }
+        return "\"" + text.replace("\"", "\"\"") + "\"";
     }
 
     /** The tracks of one day (0 = today, 1 = yesterday...), most listened first. */

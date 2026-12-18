@@ -593,7 +593,12 @@ public final class MusicStatsStore: @unchecked Sendable {
             let data = self.loaded()
             let ownerDays = data.owners?[owner] ?? data.days ?? [:]
             let quote: (String) -> String = { value in
-                return "\"" + value.replacingOccurrences(of: "\"", with: "\"\"").replacingOccurrences(of: "\n", with: " ") + "\""
+                var text = value.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ")
+                // a title from a file's tags must not run as a spreadsheet formula
+                if let first = text.first, "=+-@\t".contains(first) {
+                    text = "'" + text
+                }
+                return "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\""
             }
             var csv = "\u{FEFF}date,artist,title,minutes,plays\n"
             for day in ownerDays.keys.sorted() {
