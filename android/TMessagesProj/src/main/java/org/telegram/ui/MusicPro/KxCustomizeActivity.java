@@ -154,8 +154,19 @@ public class KxCustomizeActivity extends UniversalFragment {
         return t("Round (default)", "Круглые (обычные)");
     }
 
+    /** A round color sample. The list paints every icon grey with a color filter, a sample keeps its own colors. */
+    private static final class Swatch extends GradientDrawable {
+        Swatch(int[] colors) {
+            super(GradientDrawable.Orientation.TL_BR, colors);
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+        }
+    }
+
     private static Drawable swatch(int[] colors) {
-        final GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, colors);
+        final GradientDrawable d = new Swatch(colors);
         d.setShape(GradientDrawable.OVAL);
         d.setSize(dp(24), dp(24));
         return d;
@@ -238,7 +249,7 @@ public class KxCustomizeActivity extends UniversalFragment {
         final int profileColor = KxPublicStyle.ownColor();
         final MessagesController.PeerColor chosen = profileColor >= 0 && getMessagesController().peerColors != null ? getMessagesController().peerColors.getColor(profileColor) : null;
         final Drawable colorIcon = chosen != null
-                ? swatch(new int[]{chosen.getColor1(), chosen.getColor2(Theme.isCurrentThemeDark()) != 0 ? chosen.getColor2(Theme.isCurrentThemeDark()) : chosen.getColor1()})
+                ? swatch(new int[]{0xFF000000 | chosen.getColor(0, null), 0xFF000000 | (chosen.getColor(1, null) != 0 ? chosen.getColor(1, null) : chosen.getColor(0, null))})
                 : getContext().getResources().getDrawable(R.drawable.msg_colors);
         final UItem colorItem = UItem.asButton(ID_PROFILE_COLOR, colorIcon, t("Name and profile color", "Цвет имени и профиля"));
         colorItem.textValue = profileColor < 0 ? t("Telegram's", "Как в Telegram") : t("Color ", "Цвет ") + (profileColor + 1);
@@ -478,8 +489,8 @@ public class KxCustomizeActivity extends UniversalFragment {
 
     /** A round icon with the frame's colors, for the list and the picker. */
     private android.graphics.drawable.Drawable decorIcon(int[] colors) {
-        final android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, colors);
-        d.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        final GradientDrawable d = new Swatch(colors);
+        d.setShape(GradientDrawable.OVAL);
         d.setSize(dp(24), dp(24));
         d.setStroke(dp(3), colors[0]);
         return d;

@@ -25,6 +25,7 @@ import android.widget.TextView;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.MediaController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.musicpro.InternetMusic;
 import org.telegram.messenger.musicpro.InternetPlayer;
@@ -40,18 +41,20 @@ import org.telegram.ui.Components.UniversalFragment;
 import java.util.ArrayList;
 import java.util.Locale;
 
-/** Search music on the internet (Audius, ccMixter, Internet Archive, Apple Music previews), listen, and download what may be downloaded. */
+/** Search music through the Telegram bot, or on the internet when it has no answer (Audius, ccMixter, Internet Archive, Apple Music previews), listen, and download what may be downloaded. */
 public class InternetMusicActivity extends UniversalFragment implements InternetPlayer.Listener {
 
     private static final int ID_SEARCH = 1;
     private static final int ID_STATUS = 2;
     private static final int ID_EXTERNAL = 3;
+    private static final int ID_NOTE = 4;
     private static final int ID_ROW = 1000;
 
     private LinearLayout searchBar;
     private EditText searchField;
     private TextView statusView;
     private LinearLayout externalBar;
+    private TextView noteView;
     private final ArrayList<ResultRow> rows = new ArrayList<>();
     private boolean loading;
     private String lastQuery;
@@ -101,8 +104,16 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         statusView.setPadding(dp(24), dp(24), dp(24), dp(24));
         statusView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         statusView.setText(t(
-                "Type an artist or a song. Full tracks come from Audius, ccMixter and the Internet Archive (free to download where the author allows it); Apple Music gives 30-second previews. Below the results you can open the same search in Spotify, Yandex Music, YouTube Music, VK and others.",
-                "Введите исполнителя или песню. Полные треки — из Audius, ccMixter и Internet Archive (их можно скачать, если автор разрешил). Из Apple Music — отрывки по 30 секунд. Под результатами можно открыть тот же поиск в Spotify, Яндекс Музыке, YouTube Music, VK и других."));
+                "Type an artist or a song. The search goes through @" + InternetMusic.musicBot() + ". If the bot finds nothing, kx7 looks in open sources: full tracks come from Audius, ccMixter and the Internet Archive (free to download where the author allows it); Apple Music gives 30-second previews. Below the results you can open the same search in Spotify, Yandex Music, YouTube Music, VK and others.",
+                "Введите исполнителя или песню. Поиск идёт через @" + InternetMusic.musicBot() + ". Если бот ничего не нашёл, kx7 ищет в открытых источниках: полные треки — из Audius, ccMixter и Internet Archive (их можно скачать, если автор разрешил). Из Apple Music — отрывки по 30 секунд. Под результатами можно открыть тот же поиск в Spotify, Яндекс Музыке, YouTube Music, VK и других."));
+
+        noteView = new TextView(context);
+        noteView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        noteView.setPadding(dp(16), dp(10), dp(16), dp(10));
+        noteView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        noteView.setText("@" + InternetMusic.musicBot() + t(
+                " gave no tracks for this search, so these are from the open sources.",
+                " не дал треков по этому запросу, поэтому здесь результаты из открытых источников."));
 
         setHasOwnBackground(true);
         fragmentView = super.createView(context);
@@ -232,6 +243,9 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         if (rows.isEmpty()) {
             items.add(UItem.asCustom(ID_STATUS, statusView));
         } else {
+            if (rows.get(0).track.source != InternetMusic.SOURCE_BOT) {
+                items.add(UItem.asCustom(ID_NOTE, noteView));
+            }
             for (int i = 0; i < rows.size(); i++) {
                 items.add(UItem.asCustom(ID_ROW + i, rows.get(i)));
             }
@@ -253,10 +267,25 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         return false;
     }
 
+    private static String fileName(InternetMusic.Track track) {
+        final String own = track.document != null ? org.telegram.messenger.FileLoader.getDocumentFileName(track.document) : null;
+        if (!TextUtils.isEmpty(own)) {
+            return own;
+        }
+        final String name = (TextUtils.isEmpty(track.artist) ? "" : track.artist + " - ") + track.title;
+        return name.replaceAll("[\\\\/:*?\"<>|\\n\\r\\t]", "_").trim() + ".mp3";
+    }
+
     private void download(InternetMusic.Track track) {
         InternetMusic.resolve(track, ok -> {
             if (!ok) {
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("Could not get the file.", "Не удалось получить файл.")).show();
+                return;
+            }
+            if (track.audioUrl.startsWith("/")) {
+                // the bot's file is already on the phone: Telegram copies it to the Music folder
+                MediaController.saveFile(track.audioUrl, getContext(), 3, fileName(track), track.document != null ? track.document.mime_type : "audio/mpeg",
+                        uri -> BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_download, t("Saved to Music", "Сохранено в «Музыка»")).show());
                 return;
             }
             try {

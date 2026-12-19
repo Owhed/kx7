@@ -32,6 +32,12 @@ public enum KxAccountBridge {
         MusicProHooks.syncNow = { completion in
             KxAccountBridge.sync(upload: true, force: true, completion: completion)
         }
+        MusicProHooks.searchMusicBot = { query, completion in
+            KxAccountBridge.searchMusicBot(query, completion: completion)
+        }
+        MusicProHooks.loadMusicBotFile = { id, completion in
+            KxAccountBridge.loadMusicBotFile(id, completion: completion)
+        }
         MusicProHooks.onAppActive = {
             KxAccountBridge.sync(upload: false, force: false, completion: nil)
             KxAccountBridge.ensurePublicStyle()
@@ -97,6 +103,169 @@ public enum KxAccountBridge {
 
     private static func defaultsKey(_ name: String, _ context: AccountContext) -> String {
         return "kx7.sync.\(name).\(owner(context))"
+    }
+
+    // MARK: music search through the Telegram bot
+
+    /// What the bot answered with, by track id: a file in Telegram, or a web link Telegram fetches for us.
+    private static var musicBotMedia: [String: (media: EngineRawMedia, resource: TelegramMediaResource, fileExtension: String)] = [:]
+
+    private static func searchMusicBot(_ query: String, completion: @escaping ([InternetTrack]?) -> Void) {
+        guard let context = self.context else {
+            completion(nil)
+            return
+        }
+        var answered = false
+        let finish: ([InternetTrack]?) -> Void = { tracks in
+            if answered {
+                return
+            }
+            answered = true
+            completion(tracks)
+        }
+        let results: Signal<ChatContextResultCollection?, NoError> = context.engine.peers.resolvePeerByName(name: InternetMusicAPI.musicBot, referrer: nil)
+        |> mapToSignal { result -> Signal<EnginePeer?, NoError> in
+            guard case let .result(peer) = result else {
+                return .complete()
+            }
+            return .single(peer)
+        }
+        |> take(1)
+        |> mapToSignal { peer -> Signal<ChatContextResultCollection?, NoError> in
+            guard let peer = peer else {
+                return .single(nil)
+            }
+            return context.engine.messages.requestChatContextResults(botId: peer.id, peerId: context.account.peerId, query: query, offset: "")
+            |> map { results -> ChatContextResultCollection? in
+                return results?.results
+            }
+            |> `catch` { _ -> Signal<ChatContextResultCollection?, NoError> in
+                return .single(nil)
+            }
+        }
+        let disposable = (results
+        |> take(1)
+        |> deliverOnMainQueue).start(next: { collection in
+            guard let collection = collection else {
+                finish(nil)
+                return
+            }
+            finish(collection.results.compactMap { KxAccountBridge.musicBotTrack($0) })
+        })
+        Queue.mainQueue().after(15.0) {
+            disposable.dispose()
+            finish(nil)
+        }
+    }
+
+    private static func musicBotTrack(_ result: ChatContextResult) -> InternetTrack? {
+        let id: String
+        let media: EngineRawMedia
+        let resource: TelegramMediaResource
+        let attributes: [TelegramMediaFileAttribute]
+        let mimeType: String
+        let resultTitle: String?
+        let resultDescription: String?
+        var previewOnly = false
+        var isAudio = false
+        switch result {
+        case let .internalReference(reference):
+            guard let file = reference.file else {
+                return nil
+            }
+            id = "\(file.fileId.id)"
+            media = file
+            resource = file.resource
+            attributes = file.attributes
+            mimeType = file.mimeType
+            resultTitle = reference.title
+            resultDescription = reference.description
+        case let .externalReference(reference):
+            guard let content = reference.content, reference.type == "audio" || content.mimeType.hasPrefix("audio/") else {
+                return nil
+            }
+            let link: String
+            if let web = content.resource as? WebFileReferenceMediaResource {
+                link = web.url
+            } else if let web = content.resource as? HttpReferenceMediaResource {
+                link = web.url
+            } else {
+                return nil
+            }
+            guard link.hasPrefix("https://") else {
+                return nil
+            }
+            id = link
+            media = content
+            resource = content.resource
+            attributes = content.attributes
+            mimeType = content.mimeType
+            resultTitle = reference.title
+            resultDescription = reference.description
+            // Deezer's and Apple's catalogue links play 30 seconds only
+            let host = URL(string: link)?.host ?? ""
+            previewOnly = host.hasSuffix("dzcdn.net") || host.hasSuffix("itunes.apple.com")
+            isAudio = true
+        }
+        var title = ""
+        var artist = ""
+        var duration = 0
+        for attribute in attributes {
+            if case let .Audio(isVoice, seconds, audioTitle, performer, _) = attribute {
+                if isVoice {
+                    return nil
+                }
+                isAudio = true
+                title = audioTitle ?? ""
+                artist = performer ?? ""
+                duration = seconds
+            }
+        }
+        if !isAudio {
+            return nil
+        }
+        if title.isEmpty {
+            title = resultTitle ?? ""
+        }
+        if artist.isEmpty {
+            artist = resultDescription ?? ""
+        }
+        let isMp4 = mimeType.contains("mp4") || mimeType.contains("m4a") || mimeType.contains("aac")
+        self.musicBotMedia[id] = (media: media, resource: resource, fileExtension: isMp4 ? "m4a" : "mp3")
+        return InternetTrack.fromBot(id: id, title: title, artist: artist, durationSec: duration, previewOnly: previewOnly, artworkUrl: nil)
+    }
+
+    private static func loadMusicBotFile(_ id: String, completion: @escaping (URL?) -> Void) {
+        guard let context = self.context, let item = self.musicBotMedia[id] else {
+            completion(nil)
+            return
+        }
+        let reference = AnyMediaReference.standalone(media: item.media)
+        let fetch = context.engine.resources.fetch(reference: reference.resourceReference(item.resource), userLocation: .other, userContentType: .audio).start()
+        var finished = false
+        let finish: (Data?) -> Void = { data in
+            if finished {
+                return
+            }
+            finished = true
+            fetch.dispose()
+            guard let data = data, !data.isEmpty else {
+                completion(nil)
+                return
+            }
+            // the player goes by the file's extension, and Telegram's own copy has none
+            let target = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("kx7-bot-track-\(UInt32.random(in: 0 ... UInt32.max)).\(item.fileExtension)")
+            completion((try? data.write(to: target)) != nil ? target : nil)
+        }
+        let _ = (context.engine.resources.data(resource: EngineMediaResource(item.resource))
+        |> filter { $0.isComplete }
+        |> take(1)
+        |> deliverOnMainQueue).start(next: { data in
+            finish(data.read())
+        })
+        Queue.mainQueue().after(120.0) {
+            finish(nil)
+        }
     }
 
     // MARK: statistics in the account
