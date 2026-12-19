@@ -49,6 +49,7 @@ Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases
 - Hide your number in Settings for screenshots, ask before calling, don't show that you are typing, hide stories.
 - "When they were here": when your chat partner was online and read your messages.
 - Notifications without Google services (Android).
+- Notifications on iPhone without opening the app: right away while music plays in kx7, otherwise when iOS lets kx7 check for messages in the background (from every 15 minutes to a few times a day; turn on Settings → General → Background App Refresh, and do not swipe kx7 away in the app switcher).
 - kx7's own screens in English and Russian.
 
 ## Is it safe?
