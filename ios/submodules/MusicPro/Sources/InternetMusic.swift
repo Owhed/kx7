@@ -3,7 +3,8 @@ import UIKit
 import AVFoundation
 import SwiftUI
 
-/// Music from open libraries: Audius (artists publish there themselves; some allow downloads), ccMixter (Creative
+/// Music search. The user's Telegram bot is asked first (MusicProHooks.searchMusicBot, an inline query); when it has
+/// no answer, the open libraries are searched: Audius (artists publish there themselves; some allow downloads), ccMixter (Creative
 /// Commons music) and the Internet Archive (free and public-domain recordings), plus 30-second Apple Music previews
 /// from the public iTunes Search API. The same sources as kx7 for Android.
 public struct InternetTrack: Identifiable, Equatable {
@@ -12,6 +13,8 @@ public struct InternetTrack: Identifiable, Equatable {
         case archive
         case ccmixter
         case itunes
+        /// The Telegram bot
+        case bot
 
         public var name: String {
             switch self {
@@ -19,6 +22,7 @@ public struct InternetTrack: Identifiable, Equatable {
             case .archive: return "Internet Archive"
             case .ccmixter: return "ccMixter"
             case .itunes: return "Apple Music"
+            case .bot: return "@" + InternetMusicAPI.musicBot
             }
         }
 
@@ -28,6 +32,7 @@ public struct InternetTrack: Identifiable, Equatable {
             case .archive: return "i:"
             case .ccmixter: return "c:"
             case .itunes: return "t:"
+            case .bot: return "b:"
             }
         }
     }
@@ -45,6 +50,13 @@ public struct InternetTrack: Identifiable, Equatable {
     public var previewOnly: Bool = false
     public var pageUrl: URL? = nil
 
+    /// A track the Telegram bot answered with. The app downloads it through Telegram on first use (`resolve`).
+    public static func fromBot(id: String, title: String, artist: String, durationSec: Int, previewOnly: Bool, artworkUrl: URL?) -> InternetTrack {
+        var track = InternetTrack(source: .bot, sourceId: id, title: title, artist: artist, durationSec: durationSec, downloadable: !previewOnly, artworkUrl: artworkUrl, audioUrl: nil)
+        track.previewOnly = previewOnly
+        return track
+    }
+
     public var statsKey: String {
         return MusicTrack.makeKey(title: self.title, artist: self.artist, fileId: nil)
     }
@@ -53,6 +65,9 @@ public struct InternetTrack: Identifiable, Equatable {
 public enum InternetMusicAPI {
     private static let audius = "https://api.audius.co/v1"
     private static let appName = "kx7"
+
+    /// The Telegram bot the search goes through; it needs inline mode and audio results.
+    public static let musicBot = "owhedsavebot"
 
     private static func get(_ url: URL, completion: @escaping (Any?) -> Void) {
         var request = URLRequest(url: url, timeoutInterval: 20)
@@ -95,8 +110,24 @@ public enum InternetMusicAPI {
         return pairs.compactMap { name, link in URL(string: link).map { (name, $0) } }
     }
 
-    /// Searches all sources; results arrive once all have answered (or failed): full tracks first, then previews.
+    /// Asks the bot; the open sources are searched only when it found nothing or could not be asked.
     public static func search(_ text: String, completion: @escaping ([InternetTrack]) -> Void) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let searchBot = MusicProHooks.searchMusicBot else {
+            self.searchOpenSources(text, completion: completion)
+            return
+        }
+        searchBot(trimmed) { tracks in
+            if let tracks = tracks, !tracks.isEmpty {
+                completion(tracks)
+            } else {
+                self.searchOpenSources(text, completion: completion)
+            }
+        }
+    }
+
+    /// Searches all open sources; results arrive once all have answered (or failed): full tracks first, then previews.
+    private static func searchOpenSources(_ text: String, completion: @escaping ([InternetTrack]) -> Void) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             completion([])
@@ -234,6 +265,22 @@ public enum InternetMusicAPI {
     public static func resolve(_ track: InternetTrack, completion: @escaping (InternetTrack?) -> Void) {
         if track.audioUrl != nil {
             completion(track)
+            return
+        }
+        if track.source == .bot {
+            guard let loadFile = MusicProHooks.loadMusicBotFile else {
+                completion(nil)
+                return
+            }
+            loadFile(track.sourceId) { url in
+                guard let url = url else {
+                    completion(nil)
+                    return
+                }
+                var resolved = track
+                resolved.audioUrl = url
+                completion(resolved)
+            }
             return
         }
         guard let url = URL(string: "https://archive.org/metadata/\(query(track.sourceId))/files") else {
@@ -511,8 +558,8 @@ struct InternetMusicView: View {
         NavigationView {
             List {
                 Section(footer: Text(mpText(
-                    "Full tracks from Audius, ccMixter and the Internet Archive: download where the author allows it. Apple Music gives 30-second previews; the arrow opens the full track. Below the results the same search opens in Spotify, Yandex Music, YouTube Music, VK and others. Listening counts in your statistics.",
-                    "Полные треки — из Audius, ccMixter и Internet Archive: скачать можно, если автор разрешил. Из Apple Music — отрывки по 30 секунд, стрелка открывает полный трек. Под результатами тот же поиск можно открыть в Spotify, Яндекс Музыке, YouTube Music, VK и других. Прослушивание идёт в статистику."))) {
+                    "The search goes through @\(InternetMusicAPI.musicBot). If the bot finds nothing, kx7 looks in open sources: full tracks from Audius, ccMixter and the Internet Archive: download where the author allows it. Apple Music gives 30-second previews; the arrow opens the full track. Below the results the same search opens in Spotify, Yandex Music, YouTube Music, VK and others. Listening counts in your statistics.",
+                    "Поиск идёт через @\(InternetMusicAPI.musicBot). Если бот ничего не нашёл, kx7 ищет в открытых источниках: полные треки — из Audius, ccMixter и Internet Archive: скачать можно, если автор разрешил. Из Apple Music — отрывки по 30 секунд, стрелка открывает полный трек. Под результатами тот же поиск можно открыть в Spotify, Яндекс Музыке, YouTube Music, VK и других. Прослушивание идёт в статистику."))) {
                     HStack {
                         TextField(mpText("Artist or track", "Исполнитель или трек"), text: self.$model.query, onCommit: { self.model.search() })
                             .autocapitalization(.none)
@@ -528,6 +575,10 @@ struct InternetMusicView: View {
                     }
                 }
                 Section {
+                    if let first = self.model.results.first, first.source != .bot {
+                        Text("@\(InternetMusicAPI.musicBot)" + mpText(" gave no tracks for this search, so these are from the open sources.", " не дал треков по этому запросу, поэтому здесь результаты из открытых источников."))
+                            .font(.footnote).foregroundColor(.secondary)
+                    }
                     ForEach(self.model.results) { track in
                         HStack(spacing: 12) {
                             Button(action: { self.player.toggle(track) }) {

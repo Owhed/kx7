@@ -13,6 +13,10 @@ public enum MusicProHooks {
     public static var updatePublicStyle: ((@escaping (String?) -> Void) -> Void)?
     /// Pauses music in Telegram's own player (sleep timer, internet player).
     public static var pauseTelegramMusic: (() -> Void)?
+    /// Asks the music bot with an inline query. The callback gets its tracks, or nil when it could not be asked.
+    public static var searchMusicBot: ((String, @escaping ([InternetTrack]?) -> Void) -> Void)?
+    /// Downloads a track of the bot's last answers through Telegram; gives a local file.
+    public static var loadMusicBotFile: ((String, @escaping (URL?) -> Void) -> Void)?
     /// The account statistics belong to right now.
     public static var currentOwner: (() -> Int64)?
     /// Switches the app to the Discord look (dark neutral theme without bubbles, blurple accent). nil or an error text.

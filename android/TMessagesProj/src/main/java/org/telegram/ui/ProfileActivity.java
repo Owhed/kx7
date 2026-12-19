@@ -1653,7 +1653,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 actionBarBackgroundColor = ColorUtils.blendARGB(color1, color2, 0.25f);
                 if (peerColor.patternColor != 0) {
                     emojiColor = peerColor.patternColor;
-                    btnColor = Theme.multAlpha(peerColor.patternColor, .45f);
+                    // kx7: a banner's pattern is light but its buttons are dark: a darker color keeps their texts white
+                    btnColor = Theme.multAlpha(peerColor.id == -2 ? ColorUtils.blendARGB(peerColor.patternColor, color1, .5f) : peerColor.patternColor, .45f);
                 } else {
                     emojiColor = PeerColorActivity.adaptProfileEmojiColor(color1);
                     btnColor = Theme.multAlpha(PeerColorActivity.adaptProfileEmojiColor(color1), .15f);

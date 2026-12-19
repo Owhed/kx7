@@ -18,7 +18,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Music search on the open internet, from sources that allow it:
+ * Music search. The user's Telegram bot is asked first ({@link KxMusicBot}); when it has no answer, the open
+ * internet is searched, from sources that allow it:
  *  - Audius (open music platform; any track can be streamed through its public API,
  *    and downloaded only when its artist allowed downloads);
  *  - Internet Archive (public-domain and Creative Commons recordings, free to download);
@@ -33,6 +34,7 @@ public final class InternetMusic {
     public static final int SOURCE_ARCHIVE = 2;
     public static final int SOURCE_CCMIXTER = 3;
     public static final int SOURCE_ITUNES = 4;
+    public static final int SOURCE_BOT = 5;
 
     private static final String APP_NAME = "kx7";
     private static final String AUDIUS_API = "https://api.audius.co/v1";
@@ -52,6 +54,11 @@ public final class InternetMusic {
         public boolean previewOnly;
         /** The track's page in its service, opened by the "open" button. */
         public String pageUrl;
+        /** The bot's track: a file in Telegram, or a web link Telegram fetches for us; downloaded on first use. */
+        public org.telegram.tgnet.TLRPC.Document document;
+        public org.telegram.messenger.WebFile webFile;
+        /** The account the bot's track was found with. */
+        public int account;
 
         public String statsKey() {
             if (!TextUtils.isEmpty(artist) && !TextUtils.isEmpty(title)) {
@@ -65,6 +72,7 @@ public final class InternetMusic {
                 case SOURCE_AUDIUS: return "Audius";
                 case SOURCE_CCMIXTER: return "ccMixter";
                 case SOURCE_ITUNES: return "Apple Music";
+                case SOURCE_BOT: return "@" + musicBot();
                 default: return "Internet Archive";
             }
         }
@@ -75,6 +83,7 @@ public final class InternetMusic {
             case SOURCE_AUDIUS: return "audius";
             case SOURCE_CCMIXTER: return "ccmixter";
             case SOURCE_ITUNES: return "itunes";
+            case SOURCE_BOT: return "bot";
             default: return "archive";
         }
     }
@@ -84,15 +93,40 @@ public final class InternetMusic {
     private InternetMusic() {
     }
 
+    /** The Telegram bot that searches music: it gets an inline query and answers with tracks. */
+    public static final String DEFAULT_MUSIC_BOT = "owhedsavebot";
+
+    public static String musicBot() {
+        try {
+            final String bot = org.telegram.messenger.ApplicationLoader.applicationContext
+                    .getSharedPreferences("musicpro", android.content.Context.MODE_PRIVATE)
+                    .getString("kx_music_bot", DEFAULT_MUSIC_BOT);
+            return TextUtils.isEmpty(bot) ? DEFAULT_MUSIC_BOT : bot.replace("@", "").trim();
+        } catch (Throwable ignore) {
+            return DEFAULT_MUSIC_BOT;
+        }
+    }
+
     private interface Searcher {
         ArrayList<Track> run(String query) throws Exception;
     }
 
+    /** Asks the bot; the open sources are searched only when it found nothing or could not be asked. */
+    public static void search(String query, Utilities.Callback<ArrayList<Track>> onResult) {
+        KxMusicBot.search(query, tracks -> {
+            if (tracks != null && !tracks.isEmpty()) {
+                onResult.run(tracks);
+            } else {
+                searchOpenSources(query, onResult);
+            }
+        });
+    }
+
     /**
-     * Searches all sources at once: full downloadable tracks first (Audius, ccMixter, Internet Archive),
+     * Searches all open sources at once: full downloadable tracks first (Audius, ccMixter, Internet Archive),
      * then Apple Music previews. Calls back on the UI thread with null when no source answered.
      */
-    public static void search(String query, Utilities.Callback<ArrayList<Track>> onResult) {
+    private static void searchOpenSources(String query, Utilities.Callback<ArrayList<Track>> onResult) {
         new Thread(() -> {
             final Searcher[] searchers = {
                     InternetMusic::searchAudius,
@@ -148,6 +182,10 @@ public final class InternetMusic {
     public static void resolve(Track track, Utilities.Callback<Boolean> onDone) {
         if (!TextUtils.isEmpty(track.audioUrl)) {
             onDone.run(true);
+            return;
+        }
+        if (track.document != null || track.webFile != null) {
+            KxMusicBot.loadFile(track, onDone);
             return;
         }
         executor.execute(() -> {

@@ -42,13 +42,15 @@ Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases
 ### Music
 - Statistics of what you listen to: top artists and tracks, streaks, records, a calendar and "My year in music".
 - A daily goal, 20 achievements and a quiz about your own listening.
-- Search in open libraries (Audius, ccMixter, Internet Archive, Apple Music previews) and a sleep timer.
+- Music search through the @owhedsavebot Telegram bot; when it has no tracks, kx7 searches open libraries (Audius, ccMixter, Internet Archive, Apple Music previews).
+- A sleep timer.
 - A home screen widget in 4 styles (Android).
 
 ### Privacy and comfort
 - Hide your number in Settings for screenshots, ask before calling, don't show that you are typing, hide stories.
 - "When they were here": when your chat partner was online and read your messages.
 - Notifications without Google services (Android).
+- Notifications on iPhone without opening the app: right away while music plays in kx7, otherwise when iOS lets kx7 check for messages in the background (from every 15 minutes to a few times a day; turn on Settings → General → Background App Refresh, and do not swipe kx7 away in the app switcher).
 - kx7's own screens in English and Russian.
 
 ## Is it safe?
