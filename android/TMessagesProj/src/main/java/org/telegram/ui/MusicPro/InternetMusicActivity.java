@@ -46,12 +46,14 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
     private static final int ID_SEARCH = 1;
     private static final int ID_STATUS = 2;
     private static final int ID_EXTERNAL = 3;
+    private static final int ID_BOT = 4;
     private static final int ID_ROW = 1000;
 
     private LinearLayout searchBar;
     private EditText searchField;
     private TextView statusView;
     private LinearLayout externalBar;
+    private View botButton;
     private final ArrayList<ResultRow> rows = new ArrayList<>();
     private boolean loading;
     private String lastQuery;
@@ -101,8 +103,10 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         statusView.setPadding(dp(24), dp(24), dp(24), dp(24));
         statusView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         statusView.setText(t(
-                "Type an artist or a song. Full tracks come from Audius, ccMixter and the Internet Archive (free to download where the author allows it); Apple Music gives 30-second previews. Below the results you can open the same search in Spotify, Yandex Music, YouTube Music, VK and others.",
-                "Введите исполнителя или песню. Полные треки — из Audius, ccMixter и Internet Archive (их можно скачать, если автор разрешил). Из Apple Music — отрывки по 30 секунд. Под результатами можно открыть тот же поиск в Spotify, Яндекс Музыке, YouTube Music, VK и других."));
+                "Type an artist or a song. The button above sends it to @" + InternetMusic.musicBot() + ". Full tracks come from Audius, ccMixter and the Internet Archive (free to download where the author allows it); Apple Music gives 30-second previews. Below the results you can open the same search in Spotify, Yandex Music, YouTube Music, VK and others.",
+                "Введите исполнителя или песню. Кнопка выше отправит запрос в @" + InternetMusic.musicBot() + ". Полные треки — из Audius, ccMixter и Internet Archive (их можно скачать, если автор разрешил). Из Apple Music — отрывки по 30 секунд. Под результатами можно открыть тот же поиск в Spotify, Яндекс Музыке, YouTube Music, VK и других."));
+
+        botButton = buildBotButton(context);
 
         setHasOwnBackground(true);
         fragmentView = super.createView(context);
@@ -180,6 +184,66 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         externalBar.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 8, 0, 0));
     }
 
+    /** "Search in @owhedsavebot": the same query goes to the bot as a message, and its chat opens with the answer. */
+    private View buildBotButton(Context context) {
+        final LinearLayout button = new LinearLayout(context);
+        button.setOrientation(LinearLayout.HORIZONTAL);
+        button.setGravity(Gravity.CENTER_VERTICAL);
+        button.setPadding(dp(16), dp(10), dp(16), dp(10));
+        button.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL));
+
+        final ImageView icon = new ImageView(context);
+        icon.setImageResource(R.drawable.msg_bot);
+        icon.setScaleType(ImageView.ScaleType.CENTER);
+        icon.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4), PorterDuff.Mode.SRC_IN));
+        button.addView(icon, LayoutHelper.createLinear(28, 28));
+
+        final LinearLayout texts = new LinearLayout(context);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        final TextView title = new TextView(context);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        title.setSingleLine();
+        title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4));
+        title.setText(t("Search in @", "Искать в @") + InternetMusic.musicBot());
+        texts.addView(title);
+        final TextView subtitle = new TextView(context);
+        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        subtitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        subtitle.setText(t("Sends the query to the bot and opens its chat", "Отправит запрос боту и откроет чат с ним"));
+        texts.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
+        button.addView(texts, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 14, 0, 0, 0));
+
+        button.setOnClickListener(v -> searchInBot());
+        return button;
+    }
+
+    private void searchInBot() {
+        final String query = searchField.getText().toString().trim();
+        if (query.isEmpty()) {
+            searchField.requestFocus();
+            AndroidUtilities.showKeyboard(searchField);
+            return;
+        }
+        AndroidUtilities.hideKeyboard(searchField);
+        final String bot = InternetMusic.musicBot();
+        getMessagesController().getUserNameResolver().resolve(bot, peerId -> {
+            if (getParentActivity() == null) {
+                return;
+            }
+            if (peerId == null || peerId <= 0) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("Could not find @", "Не удалось найти @") + bot).show();
+                return;
+            }
+            if (getMessagesController().blockePeers.indexOfKey(peerId) >= 0) {
+                getMessagesController().unblockPeer(peerId);
+            }
+            final android.os.Bundle args = new android.os.Bundle();
+            args.putLong("user_id", peerId);
+            presentFragment(new org.telegram.ui.ChatActivity(args));
+            getSendMessagesHelper().sendMessage(org.telegram.messenger.SendMessagesHelper.SendMessageParams.of(query, peerId));
+        });
+    }
+
     private void openUrl(String url) {
         try {
             final android.content.Intent intent = new android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(url));
@@ -229,6 +293,9 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
             return;
         }
         items.add(UItem.asCustom(ID_SEARCH, searchBar));
+        if (botButton != null) {
+            items.add(UItem.asCustom(ID_BOT, botButton));
+        }
         if (rows.isEmpty()) {
             items.add(UItem.asCustom(ID_STATUS, statusView));
         } else {

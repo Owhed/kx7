@@ -84,6 +84,20 @@ public final class InternetMusic {
     private InternetMusic() {
     }
 
+    /** The Telegram bot that also searches music: the query is sent to it as a message and it answers with tracks. */
+    public static final String DEFAULT_MUSIC_BOT = "owhedsavebot";
+
+    public static String musicBot() {
+        try {
+            final String bot = org.telegram.messenger.ApplicationLoader.applicationContext
+                    .getSharedPreferences("musicpro", android.content.Context.MODE_PRIVATE)
+                    .getString("kx_music_bot", DEFAULT_MUSIC_BOT);
+            return TextUtils.isEmpty(bot) ? DEFAULT_MUSIC_BOT : bot.replace("@", "").trim();
+        } catch (Throwable ignore) {
+            return DEFAULT_MUSIC_BOT;
+        }
+    }
+
     private interface Searcher {
         ArrayList<Track> run(String query) throws Exception;
     }
