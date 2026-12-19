@@ -41,6 +41,15 @@ public final class MusicProText {
         } else if (choice == 2) {
             return true;
         }
+        // "As in Telegram": go by the language of the texts Telegram actually shows, so kx7's screens never
+        // come out in Russian next to an English Telegram (and the other way round).
+        try {
+            final String shown = LocaleController.getString(org.telegram.messenger.R.string.LanguageCode);
+            if (shown != null && !shown.isEmpty()) {
+                return isRussianCode(shown);
+            }
+        } catch (Exception ignore) {
+        }
         Locale locale = null;
         try {
             locale = LocaleController.getInstance().getCurrentLocale();
@@ -49,7 +58,15 @@ public final class MusicProText {
         if (locale == null) {
             locale = Locale.getDefault();
         }
-        final String lang = locale.getLanguage();
+        return isRussianCode(locale.getLanguage());
+    }
+
+    private static boolean isRussianCode(String code) {
+        String lang = code.toLowerCase(Locale.US);
+        final int cut = lang.indexOf('_') >= 0 ? lang.indexOf('_') : lang.indexOf('-');
+        if (cut > 0) {
+            lang = lang.substring(0, cut);
+        }
         return "ru".equals(lang) || "uk".equals(lang) || "be".equals(lang) || "kk".equals(lang);
     }
 
