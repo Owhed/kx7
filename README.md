@@ -43,6 +43,7 @@ Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases
 - Statistics of what you listen to: top artists and tracks, streaks, records, a calendar and "My year in music".
 - A daily goal, 20 achievements and a quiz about your own listening.
 - Search in open libraries (Audius, ccMixter, Internet Archive, Apple Music previews) and a sleep timer.
+- One tap sends the same search to the @owhedsavebot Telegram bot and opens its chat with the answer (Android).
 - A home screen widget in 4 styles (Android).
 
 ### Privacy and comfort
