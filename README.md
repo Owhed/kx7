@@ -2,10 +2,16 @@
 
 **English** · [Русский](https://github.com/Owhed/kx7/blob/main/README.ru.md)
 
-kx7 is an unofficial Telegram client for Android and iPhone with a Discord-like look. It is built on Telegram's
-open source code ([Telegram for Android](https://github.com/DrKLO/Telegram),
-[Telegram-iOS](https://github.com/TelegramMessenger/Telegram-iOS)) and, like Telegram, is licensed under the GNU GPL.
-kx7 is not affiliated with Telegram or Discord.
+**Telegram with a Discord look, for Android and iPhone.** Free profile decorations, music statistics with goals and
+achievements, and 20 color themes. Open source, no ads, no kx7 server.
+
+[![release](https://img.shields.io/github/v/release/Owhed/kx7?label=release&color=5865F2)](https://github.com/Owhed/kx7/releases/latest)
+[![downloads](https://img.shields.io/github/downloads/Owhed/kx7/total?label=downloads&color=3BA55D)](https://github.com/Owhed/kx7/releases)
+[![stars](https://img.shields.io/github/stars/Owhed/kx7?label=stars&color=FAA61A)](https://github.com/Owhed/kx7/stargazers)
+
+**[Download for Android or iPhone](https://github.com/Owhed/kx7/releases/latest)** ·
+[What's new](https://github.com/Owhed/kx7/releases) ·
+[Report a bug or suggest an idea](https://github.com/Owhed/kx7/issues/new/choose)
 
 ## Download
 
@@ -18,15 +24,28 @@ Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases
 
 ## What kx7 adds
 
-- **Discord look**: a dark theme, messages as a list with avatars and names instead of bubbles, a column of groups
-  and channels on the left (Android), a row of the people you chat with (online first), and the stories when you
-  pull the chat list down.
-- **Profile cosmetics that every kx7 user sees**, without Premium: avatar decorations, a profile banner (a preset or
-  your own photo), animated profile effects, nameplates, a profile color and a gradient name.
-- **"When they were here"**: when your chat partner was online and read your messages.
-- **Statistics** of your music and of your time in the app, kept in your account and shared by Android and iPhone.
-- **Music** from open libraries (Audius, ccMixter, Internet Archive, Apple Music previews) and a sleep timer.
-- On Android: notifications without Google services.
+### Discord look
+- Messages as a list with avatars and names instead of bubbles, on a dark theme.
+- A column of groups and channels on the side (Android) and a row of the people you chat with, online first.
+- "Do not disturb", quiet hours and a custom status (Android).
+
+### Your own style
+- 20 ready-made looks, any accent color, black or tinted backgrounds, and up to 6 saved looks of your own.
+- Look codes: send your colors to a friend, they work between Android and iPhone.
+- **Profile decorations that every kx7 user sees**, without Premium: avatar frames, banners (a preset or your own
+  photo), animated effects, nameplates, a profile color and a gradient name.
+
+### Music
+- Statistics of what you listen to: top artists and tracks, streaks, records, a calendar and "My year in music".
+- A daily goal, 20 achievements and a quiz about your own listening.
+- Search in open libraries (Audius, ccMixter, Internet Archive, Apple Music previews) and a sleep timer.
+- A home screen widget in 4 styles (Android).
+
+### Privacy and comfort
+- Hide your number in Settings for screenshots, ask before calling, don't show that you are typing, hide stories.
+- "When they were here": when your chat partner was online and read your messages.
+- Notifications without Google services (Android).
+- kx7's own screens in English and Russian.
 
 ## Is it safe?
 
@@ -38,3 +57,13 @@ log is public); the Android app is built from this same code by the author.
 ## For developers
 
 How the apps are built: [BUILDING.md](https://github.com/Owhed/kx7/blob/main/BUILDING.md).
+
+Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/Owhed/kx7/issues). If you like kx7, a
+star helps other people find it.
+
+## License
+
+kx7 is an unofficial client built on Telegram's open source code
+([Telegram for Android](https://github.com/DrKLO/Telegram),
+[Telegram-iOS](https://github.com/TelegramMessenger/Telegram-iOS)) and, like Telegram, is licensed under the
+[GNU GPL](https://github.com/Owhed/kx7/blob/main/LICENSE). kx7 is not affiliated with Telegram or Discord.

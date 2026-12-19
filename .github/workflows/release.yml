@@ -100,6 +100,7 @@ jobs:
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
           else
             gh release create "$TAG" $FILES \
               --target "$TARGET_SHA" \
@@ -107,3 +108,18 @@ jobs:
               --notes-file "$NOTES_FILE" \
               --latest
           fi
+
+      # releases/notes/vX.md is the text of an earlier release: an edit there updates its page
+      - name: Update the notes of earlier releases
+        if: github.event_name == 'push' && steps.build.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          for f in releases/notes/v*.md; do
+            [ -f "$f" ] || continue
+            TAG=$(basename "$f" .md)
+            [ "$TAG" = "v$VERSION" ] && continue
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release edit "$TAG" --notes-file "$f"
+            fi
+          done

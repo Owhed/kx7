@@ -1,0 +1,11 @@
+name: Idea
+description: Suggest a feature or a look for kx7
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see in kx7?
+      description: English or Russian.
+    validations:
+      required: true
