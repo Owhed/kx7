@@ -518,6 +518,19 @@ final class AuthorizedApplicationContext {
                             }
                         })
                     }
+                } else {
+                    // kx7: no push from Telegram reaches a sideloaded iPhone app, so a message that arrives while the app runs in
+                    // the background (after leaving it, while music plays, in a background refresh) becomes a notification here.
+                    let isLocked: Signal<Bool, NoError>
+                    if let appLockContext = strongSelf.context.sharedContext.appLockContext as? AppLockContextImpl {
+                        isLocked = appLockContext.isCurrentlyLocked |> take(1)
+                    } else {
+                        isLocked = .single(false)
+                    }
+                    let _ = (isLocked
+                    |> deliverOnMainQueue).start(next: { locked in
+                        kxPostBackgroundNotifications(context: context, messageList: messageList, isLocked: locked)
+                    })
                 }
             }
         }))

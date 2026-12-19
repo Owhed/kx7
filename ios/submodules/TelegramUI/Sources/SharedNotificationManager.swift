@@ -42,6 +42,7 @@ public final class SharedNotificationManager {
     private var accountManager: AccountManager<TelegramAccountManagerTypes>?
     private var accountsAndKeys: [(Account, Bool, MasterNotificationKey)]?
     private var accountsAndKeysDisposable: Disposable?
+    private var kxPollWhenAccountsLoad: Bool = false
     
     private var notifications: [NotificationInfo] = []
     
@@ -81,6 +82,9 @@ public final class SharedNotificationManager {
             strongSelf.accountsAndKeys = accountsAndKeys
             if shouldProcess {
                 strongSelf.process()
+            }
+            if strongSelf.kxPollWhenAccountsLoad {
+                strongSelf.kxPollStateOfAllAccounts()
             }
         })
     }
@@ -154,6 +158,20 @@ public final class SharedNotificationManager {
             for f in context.subscribers.copyItems() {
                 f(true)
             }
+        }
+    }
+    
+    /// kx7: fetches what every logged-in account missed, as a push without content would. Used by the background
+    /// refresh (`KxBackgroundRefresh`); the new messages then reach `kxPostBackgroundNotifications`.
+    func kxPollStateOfAllAccounts() {
+        guard let accountsAndKeys = self.accountsAndKeys else {
+            // A cold launch by iOS: the accounts are not loaded yet; poll them as soon as they are.
+            self.kxPollWhenAccountsLoad = true
+            return
+        }
+        self.kxPollWhenAccountsLoad = false
+        for (account, _, _) in accountsAndKeys {
+            self.beginPollingState(account: account)
         }
     }
     

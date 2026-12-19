@@ -1729,6 +1729,14 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         
         self.maybeCheckForUpdates()
         
+        // kx7: iOS wakes the app now and then to fetch new messages and show them as notifications
+        // (KxBackgroundNotifications.swift): a sideloaded app gets no push.
+        if KxBackgroundRefresh.register(handler: { [weak self] task in
+            self?.kxHandleBackgroundRefresh(task)
+        }) {
+            KxBackgroundRefresh.schedule()
+        }
+        
         if #available(iOS 13.0, *) {
             let cleanupTaskId = "\(baseAppBundleId).cleanup"
             
@@ -2189,6 +2197,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         self.isActiveValue = false
         self.isActivePromise.set(false)
         self.chatReadHold.didEnterBackground()
+        KxBackgroundRefresh.schedule()
         
         final class TaskIdHolder {
             var taskId: UIBackgroundTaskIdentifier?
@@ -2283,6 +2292,43 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
     
     func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
         Logger.shared.log("App \(self.episodeId)", "register for notifications: didFailToRegisterForRemoteNotificationsWithError (error: \(error))")
+    }
+    
+    /// kx7: a background refresh does what a push without content does: keeps the accounts connected for up to
+    /// ~25 s while they fetch what they missed. New messages become notifications in AuthorizedApplicationContext.
+    private func kxHandleBackgroundRefresh(_ task: BGAppRefreshTask) {
+        Logger.shared.log("App \(self.episodeId)", "kx7 background refresh")
+        KxBackgroundRefresh.schedule()
+        
+        final class Completion {
+            private var task: BGAppRefreshTask?
+            init(_ task: BGAppRefreshTask) {
+                self.task = task
+            }
+            func complete(_ success: Bool) {
+                if let task = self.task {
+                    self.task = nil
+                    task.setTaskCompleted(success: success)
+                }
+            }
+        }
+        let completion = Completion(task)
+        task.expirationHandler = {
+            Queue.mainQueue().async {
+                completion.complete(false)
+            }
+        }
+        
+        let _ = (self.sharedContextPromise.get()
+        |> take(1)
+        |> deliverOnMainQueue).start(next: { sharedApplicationContext in
+            // Polling first: the wake-up ends once no account has anything left to do.
+            sharedApplicationContext.notificationManager.kxPollStateOfAllAccounts()
+            sharedApplicationContext.wakeupManager.allowBackgroundTimeExtension(timeout: 2.0)
+            sharedApplicationContext.wakeupManager.replaceCurrentExtensionWithExternalTime(completion: {
+                completion.complete(true)
+            }, timeout: 29.0)
+        })
     }
     
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable : Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
