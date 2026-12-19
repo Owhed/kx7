@@ -1,5 +1,43 @@
 # kx7 1.3
 
+Music goals and achievements, 20 ready-made looks, new profile decorations and a home screen widget.
+
+**Music (Android and iPhone)**
+- **Daily goal** with a progress bar and a notification when you reach it.
+- **20 achievements**: Music lover, Marathon, Night owl, Early bird, Explorer, Legend and more. Share the ones you have earned as a picture.
+- **Week in music** on Mondays, **Month in music** on the 1st and **My year in music** as one picture for your story.
+- **Notifications** for a new record day, and a reminder at 20:00 if your streak is about to end.
+- **When you listen**: a chart by hour, by day of the week and by month, and what kind of listener you are.
+- **Half a year in music**: a grid of 182 days. Tap a day to see what played.
+- **New this week**, **Recently played**, **Forgotten favorites**, records, and every track of an artist on tap.
+- **Quiz** about your own listening, with "Who performs it?" questions.
+- Share your top as text, export everything as a table (CSV), pick colors for the shared pictures, remove a track that played by accident.
+- Sleep timer "When this track ends", and a daily time limit for kx7.
+
+**Looks (Android and iPhone)**
+- **20 ready-made looks**: Midnight, Crimson, Ocean, Cyberpunk, Coffee, Lavender, Arctic, Ruby, Peach, Deep teal and more. Save up to 6 of your own.
+- **Look codes**: send your colors to a friend. They work between Android and iPhone.
+- "Surprise me", "Color of the day" and "Black at night".
+- **New profile decorations**: 6 avatar frames, 9 profile backgrounds, 8 nameplates, 6 name gradients and the Bubbles, Music notes, Fireflies, Rain and Starry sky effects.
+
+**Privacy (Android and iPhone)**
+- Hide my number in Settings, for screenshots.
+- Ask before calling, against calls by accident.
+- Don't show that I'm typing.
+- Hide stories.
+
+**Android only**
+- **kx7 Music widget** for the home screen, in 4 styles: today's listening, the goal, the streak and the last 7 days.
+- **Do not disturb**, **Quiet hours** at night and a custom status: tap your photo in the bottom panel.
+- **Settings backup**: all your looks and switches as one code for a new phone.
+- Server column: icon shape, hide muted chats, unread first, unread counts.
+- The playing song in the bottom panel, a greeting as the chat list title, a font for your own title, 6 new chat wallpapers.
+
+**Android:** `kx7.apk` (installs over earlier versions). **iPhone:** `kx7.ipa` (install with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io)).
+
+<details>
+<summary>На русском</summary>
+
 **Музыка (Android и iPhone)**
 - Цель на день: сколько хотите слушать, полоска прогресса и уведомление «Цель взята!».
 - «Итоги недели» и «Итоги месяца»: в понедельник и первого числа придёт уведомление, сколько вы слушали и кто был топ-исполнителем.
@@ -48,4 +86,6 @@
 
 Блок «Новое в kx7 1.3» в Настройках kx7 рассказывает об этом в самом приложении.
 
-Android: `kx7.apk` (ставится поверх прошлых версий). iPhone: `kx7.ipa` — появится в этом релизе, как только закончится сборка для iPhone.
+Android: `kx7.apk` (ставится поверх прошлых версий). iPhone: `kx7.ipa`.
+
+</details>
