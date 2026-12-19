@@ -13,6 +13,10 @@ achievements, and 20 color themes. Open source, no ads, no kx7 server.
 [What's new](https://github.com/Owhed/kx7/releases) ·
 [Report a bug or suggest an idea](https://github.com/Owhed/kx7/issues/new/choose)
 
+| Chats and the group column | Profile decorations | Music statistics | Customization |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/chats.png" width="200" alt="Chats and the group column"> | <img src="docs/screenshots/profile.png" width="200" alt="Profile decorations"> | <img src="docs/screenshots/stats.png" width="200" alt="Music statistics"> | <img src="docs/screenshots/discord-style.png" width="200" alt="Customization"> |
+
 ## Download
 
 Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases/latest)** page:

@@ -13,6 +13,10 @@
 [Что нового](https://github.com/Owhed/kx7/releases) ·
 [Сообщить об ошибке или предложить идею](https://github.com/Owhed/kx7/issues/new/choose)
 
+| Чаты и колонка групп | Украшения профиля | Статистика музыки | Кастомизация |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/screenshots/chats.png" width="200" alt="Чаты и колонка групп"> | <img src="docs/screenshots/profile.png" width="200" alt="Украшения профиля"> | <img src="docs/screenshots/stats.png" width="200" alt="Статистика музыки"> | <img src="docs/screenshots/discord-style.png" width="200" alt="Кастомизация"> |
+
 ## Скачать
 
 Последняя версия — на странице **[Releases](https://github.com/Owhed/kx7/releases/latest)**:
