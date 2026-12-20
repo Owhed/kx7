@@ -1,13 +1,8 @@
-# kx7 1.3.1
+# kx7 1.3.2
 
 **Android and iPhone**
-- **Music search goes through @owhedsavebot**: kx7 asks the bot and shows its tracks right in the list, without writing to any chat. When the bot has no tracks, kx7 searches the open sources as before (Audius, ccMixter, Internet Archive, Apple Music previews).
-
-**iPhone**
-- **Notifications without opening the app**: right away while music plays in kx7, otherwise when iOS lets kx7 check for messages in the background (from every 15 minutes to a few times a day). Turn on Settings → General → Background App Refresh, and do not swipe kx7 away in the app switcher.
-
-**Android**
-- kx7's own screens follow the language Telegram is shown in, so an English Telegram no longer gets Russian kx7 buttons.
+- **kx7 tells you about new versions**: when you open the app and a newer kx7 is out on GitHub, kx7 asks whether to update. "Update" opens the new version's page on GitHub, "Later" asks again next time. kx7 checks at most once every 6 hours and asks only GitHub, without any account data.
+- **The creator in Settings**: under the version at the bottom of Settings there is now "Created by @owhed"; a tap opens @owhed in Telegram.
 
 **Android:** `kx7.apk` (installs over earlier versions). **iPhone:** `kx7.ipa` (install with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io)).
 
@@ -15,13 +10,8 @@
 <summary>На русском</summary>
 
 **Android и iPhone**
-- **Поиск музыки идёт через @owhedsavebot**: kx7 спрашивает бота и показывает его треки прямо в списке, ничего не отправляя в чаты. Если бот не дал треков, kx7 ищет в открытых источниках, как раньше (Audius, ccMixter, Internet Archive, отрывки Apple Music).
-
-**iPhone**
-- **Уведомления без открытия приложения**: сразу, пока в kx7 играет музыка, а в остальное время, когда iOS разрешает kx7 проверить сообщения в фоне (от раза в 15 минут до нескольких раз в день). Включите «Настройки → Основные → Обновление контента» и не смахивайте kx7 в переключателе приложений.
-
-**Android**
-- Экраны kx7 идут на том языке, на котором показан сам Telegram: в английском Telegram больше нет русских кнопок kx7.
+- **kx7 сообщает о новых версиях**: когда вы открываете приложение, а на GitHub вышла новая kx7, kx7 спрашивает, обновиться ли. «Обновить» открывает страницу новой версии на GitHub, «Позже» спросит в следующий раз. kx7 проверяет не чаще раза в 6 часов и обращается только к GitHub, без данных аккаунта.
+- **Создатель в настройках**: под версией внизу настроек теперь есть «Создатель: @owhed»; нажатие открывает @owhed в Telegram.
 
 Android: `kx7.apk` (ставится поверх прошлых версий). iPhone: `kx7.ipa`.
 

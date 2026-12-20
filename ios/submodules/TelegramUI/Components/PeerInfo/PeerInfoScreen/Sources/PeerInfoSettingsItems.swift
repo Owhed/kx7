@@ -373,6 +373,11 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     items[.support]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_Tips, icon: PresentationResourcesSettings.tips, action: {
         interaction.openSettings(.tips)
     }))
+    // kx7: the version and the creator under the last section; a tap on @owhed opens that chat in kx7
+    let kxVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
+    items[.support]!.append(PeerInfoScreenCommentItem(id: 3, text: "kx7 \(kxVersion) · " + MusicProText.localized("Created by", "Создатель:") + " [@\(KxUpdateCheck.creator)](\(KxUpdateCheck.creatorLink))", linkAction: { _ in
+        interaction.openSettings(.kxCreator)
+    }))
     
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []
     for section in SettingsSection.allCases {

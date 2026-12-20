@@ -7239,6 +7239,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         org.telegram.messenger.musicpro.KxAppTime.onResume(); // kx7
         org.telegram.messenger.musicpro.KxPresenceLog.startAll(); // kx7: when chat partners were here
         org.telegram.messenger.musicpro.KxPublicStyle.ensureOnStart(currentAccount); // kx7
+        if (!SharedConfig.isWaitingForPasscodeEnter) org.telegram.messenger.musicpro.KxUpdateCheck.checkOnStart(this); // kx7: a new version on GitHub
         WidgetMedia.onAppPaused(false);
         isResumed = true;
         PipCoordinator.getInstance().onActivityResume(this);
