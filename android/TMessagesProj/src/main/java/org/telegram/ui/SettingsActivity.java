@@ -183,6 +183,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private TextView titleView;
     private TextView subtitleView;
     private TextView versionView;
+    private TextView creatorView; // kx7: "Created by @owhed" under the version
     public boolean hasMainTabs;
 
     private View navigationBar;
@@ -476,6 +477,15 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             presentFragment(new DebugSettingsActivity());
         });
 
+        // kx7: the creator's credit under the version; a tap opens @owhed in Telegram
+        creatorView = new TextView(context);
+        creatorView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+        ThemeBind.textColor(creatorView, Theme.key_windowBackgroundWhiteGrayText4, getResourceProvider());
+        creatorView.setPadding(dp(21), dp(2), dp(21), dp(14));
+        creatorView.setGravity(Gravity.CENTER);
+        ThemeBind.selectorBackground(creatorView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
+        creatorView.setOnClickListener(v -> Browser.openUrl(getParentActivity(), org.telegram.messenger.musicpro.KxUpdateCheck.CREATOR_LINK));
+
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
 
@@ -540,6 +550,17 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         subtitleView.setText(sb);
 
         versionView.setText(getVersionName());
+        updateCreatorText();
+    }
+
+    // kx7
+    private void updateCreatorText() {
+        if (creatorView == null) return;
+        final String name = "@" + org.telegram.messenger.musicpro.KxUpdateCheck.CREATOR;
+        final String prefix = org.telegram.messenger.musicpro.MusicProText.t("Created by ", "Создатель: ");
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(prefix).append(name);
+        text.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4)), prefix.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        creatorView.setText(text);
     }
 
 
@@ -556,6 +577,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             navigationBar.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { Theme.multAlpha(navigationBarColor, 0.0f), navigationBarColor }));
         }
 
+        updateCreatorText(); // kx7
         listView.invalidate();
     }
 
@@ -858,6 +880,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         items.add(UItem.asCustomShadow(versionView));
+        items.add(UItem.asCustomShadow(creatorView)); // kx7
     }
 
     private void presentSettingFragment(BaseFragment fragment) {

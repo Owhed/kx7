@@ -297,6 +297,9 @@ extension PeerInfoScreenNode {
             }, openAppIcon: {
                 push(themeSettingsController(context: context))
             }), animated: true, completion: nil)
+        case .kxCreator:
+            // kx7: opens @owhed inside kx7, as any t.me link does
+            self.openUrl(url: KxUpdateCheck.creatorLink, concealed: false, external: false)
         case .businessSetup:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return

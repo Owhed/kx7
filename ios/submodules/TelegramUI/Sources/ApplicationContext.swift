@@ -33,6 +33,7 @@ import AttachmentUI
 import MinimizedContainer
 import BrowserUI
 import NewsFeedSupport
+import MusicPro
 
 final class UnauthorizedApplicationContext {
     let sharedContext: SharedAccountContextImpl
@@ -147,6 +148,7 @@ final class AuthorizedApplicationContext {
     
     private var presentationDataDisposable: Disposable?
     private var displayAlertsDisposable: Disposable?
+    private var kxUpdateCheckDisposable: Disposable? // kx7
     private var removeNotificationsDisposable: Disposable?
     
     private var applicationInForegroundDisposable: Disposable?
@@ -790,6 +792,37 @@ final class AuthorizedApplicationContext {
             }
         })
         
+        // kx7: when the app is opened (and not behind its passcode), ask GitHub for a newer kx7; the person decides
+        // whether to update, and "Update" opens the release on GitHub.
+        let kxIsLocked: Signal<Bool, NoError>
+        if let appLockContext = context.sharedContext.appLockContext as? AppLockContextImpl {
+            kxIsLocked = appLockContext.isCurrentlyLocked
+        } else {
+            kxIsLocked = .single(false)
+        }
+        self.kxUpdateCheckDisposable = (combineLatest(context.sharedContext.applicationBindings.applicationIsActive, kxIsLocked)
+        |> map { isActive, isLocked -> Bool in
+            return isActive && !isLocked
+        }
+        |> distinctUntilChanged
+        |> filter { $0 }
+        |> deliverOnMainQueue).start(next: { [weak self] _ in
+            KxUpdateCheck.check(found: { latest, installed, link in
+                guard let strongSelf = self else {
+                    return
+                }
+                let title = MusicProText.localized("kx7 \(latest) is out", "Вышла kx7 \(latest)")
+                let text = MusicProText.localized("You have version \(installed). Open the new version on GitHub to download it?", "У вас версия \(installed). Открыть новую версию на GitHub, чтобы скачать её?")
+                let controller = textAlertController(context: strongSelf.context, title: title, text: text, actions: [
+                    TextAlertAction(type: .genericAction, title: MusicProText.localized("Later", "Позже"), action: {}),
+                    TextAlertAction(type: .defaultAction, title: MusicProText.localized("Update", "Обновить"), action: {
+                        self?.context.sharedContext.applicationBindings.openUrl(link)
+                    })
+                ], parseMarkdown: false)
+                (strongSelf.rootController.viewControllers.last as? ViewController)?.present(controller, in: .window(.root))
+            })
+        })
+        
         self.removeNotificationsDisposable = (context.account.stateManager.appliedIncomingReadMessages
         |> deliverOnMainQueue).start(next: { [weak self] ids in
             if let strongSelf = self {
@@ -881,6 +914,7 @@ final class AuthorizedApplicationContext {
         self.passcodeLockDisposable.dispose()
         self.passcodeStatusDisposable.dispose()
         self.displayAlertsDisposable?.dispose()
+        self.kxUpdateCheckDisposable?.dispose()
         self.removeNotificationsDisposable?.dispose()
         self.presentationDataDisposable?.dispose()
         self.enablePostboxTransactionsDiposable?.dispose()

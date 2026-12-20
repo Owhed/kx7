@@ -17,6 +17,11 @@ on:
     paths:
       - 'releases/**'
   workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Take kx7.ipa from this "Build kx7.ipa" run of this repository (empty: the newest successful build of main)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -34,7 +39,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      BUILD_RUN_ID: ${{ github.event.workflow_run.id }}
+      # a run picked by hand (for example the PR's build, already checked, of the same code) or the finished build
+      BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
       # the release files are always taken from the newest main
       TARGET_SHA: main
 

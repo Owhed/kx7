@@ -56,7 +56,8 @@ Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases
 ## Is it safe?
 
 All the code of both apps is here, so anyone can read it. kx7 talks only to Telegram's servers (and to the music
-libraries above when you search for music); there is no kx7 server. Your profile cosmetics are saved in your own
+libraries above when you search for music, and to GitHub's public API to see whether a new kx7 version is out);
+there is no kx7 server. Your profile cosmetics are saved in your own
 Telegram bio as invisible characters. The iPhone app is built by GitHub from this code (see the **Actions** tab, its
 log is public); the Android app is built from this same code by the author.
 
