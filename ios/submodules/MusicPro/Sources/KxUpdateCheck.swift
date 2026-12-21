@@ -7,6 +7,9 @@ public enum KxUpdateCheck {
     public static let repo = "Owhed/kx7"
     public static let creator = "owhed"
     public static let creatorLink = "https://t.me/owhed"
+    /// The author of the idea of kx7, shown under the creator in Settings.
+    public static let ideaAuthor = "y0kx7"
+    public static let ideaAuthorLink = "https://t.me/y0kx7"
 
     private static let latestRelease = URL(string: "https://api.github.com/repos/Owhed/kx7/releases/latest")!
     private static let releasesPage = "https://github.com/Owhed/kx7/releases/latest"

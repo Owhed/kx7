@@ -1,7 +1,7 @@
 # Publishes kx7 for everyone to download: a GitHub Release with kx7.apk (Android) and kx7.ipa (iPhone).
 #
 # Runs by itself when "Build kx7.ipa" finishes successfully, and by hand from the Actions tab.
-# The .ipa comes from that build; the .apk is built on the computer and kept in releases/kx7.apk.
+# The .ipa comes from that build; kx7-ios6.ipa (iOS 6 client) from the newest "Build kx7-ios6.ipa" run; the .apk is built on the computer and kept in releases/kx7.apk.
 # The release's name and tag come from releases/VERSION (for example 1.0 -> tag v1.0); publishing the same
 # version again replaces its files.
 
@@ -20,6 +20,10 @@ on:
     inputs:
       build_run_id:
         description: 'Take kx7.ipa from this "Build kx7.ipa" run of this repository (empty: the newest successful build of main)'
+        required: false
+        default: ''
+      ios6_run_id:
+        description: 'Take kx7-ios6.ipa from this "Build kx7-ios6.ipa" run (empty: the newest successful build of main)'
         required: false
         default: ''
 
@@ -91,6 +95,24 @@ jobs:
           gh run download "$RUN_ID" --name kx7.ipa --dir out
           ls -la out
 
+      - name: Download kx7-ios6.ipa
+        if: steps.build.outputs.skip != 'true'
+        env:
+          IOS6_RUN_ID: ${{ inputs.ios6_run_id }}
+        run: |
+          # optional: a release without it still goes out
+          RUN_ID="$IOS6_RUN_ID"
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --workflow build_ipa_ios6.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId' || true)
+          fi
+          if [ -n "$RUN_ID" ]; then
+            mkdir -p out
+            gh run download "$RUN_ID" --name kx7-ios6.ipa --dir out || echo "::warning::kx7-ios6.ipa was not downloaded from run $RUN_ID"
+            ls -la out
+          else
+            echo "No successful \"Build kx7-ios6.ipa\" run of main yet."
+          fi
+
       - name: Publish the release
         if: steps.build.outputs.skip != 'true'
         env:
@@ -103,6 +125,9 @@ jobs:
           FILES="out/kx7.apk"
           if [ -f out/kx7.ipa ]; then
             FILES="$FILES out/kx7.ipa"
+          fi
+          if [ -f out/kx7-ios6.ipa ]; then
+            FILES="$FILES out/kx7-ios6.ipa"
           fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber

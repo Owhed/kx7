@@ -483,8 +483,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         ThemeBind.textColor(creatorView, Theme.key_windowBackgroundWhiteGrayText4, getResourceProvider());
         creatorView.setPadding(dp(21), dp(2), dp(21), dp(14));
         creatorView.setGravity(Gravity.CENTER);
-        ThemeBind.selectorBackground(creatorView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
-        creatorView.setOnClickListener(v -> Browser.openUrl(getParentActivity(), org.telegram.messenger.musicpro.KxUpdateCheck.CREATOR_LINK));
+        // each name is its own link: @owhed (the creator) and @y0kx7 (the author of the idea)
+        creatorView.setMovementMethod(android.text.method.LinkMovementMethod.getInstance());
+        creatorView.setHighlightColor(0);
 
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
@@ -556,11 +557,33 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     // kx7
     private void updateCreatorText() {
         if (creatorView == null) return;
-        final String name = "@" + org.telegram.messenger.musicpro.KxUpdateCheck.CREATOR;
-        final String prefix = org.telegram.messenger.musicpro.MusicProText.t("Created by ", "Создатель: ");
-        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(prefix).append(name);
-        text.setSpan(new android.text.style.ForegroundColorSpan(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4)), prefix.length(), text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        final android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder();
+        appendCreatorLink(text, org.telegram.messenger.musicpro.MusicProText.t("Created by ", "Создатель: "),
+                org.telegram.messenger.musicpro.KxUpdateCheck.CREATOR, org.telegram.messenger.musicpro.KxUpdateCheck.CREATOR_LINK);
+        text.append("\n");
+        appendCreatorLink(text, org.telegram.messenger.musicpro.MusicProText.t("Idea by ", "Создатель идеи "),
+                org.telegram.messenger.musicpro.KxUpdateCheck.IDEA_AUTHOR, org.telegram.messenger.musicpro.KxUpdateCheck.IDEA_AUTHOR_LINK);
         creatorView.setText(text);
+    }
+
+    // kx7: "prefix @name", the name in the link color; a tap on the name opens that chat in Telegram
+    private void appendCreatorLink(android.text.SpannableStringBuilder text, String prefix, String name, String link) {
+        text.append(prefix);
+        final int start = text.length();
+        text.append("@").append(name);
+        final int linkColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText4);
+        text.setSpan(new android.text.style.ClickableSpan() {
+            @Override
+            public void onClick(View widget) {
+                Browser.openUrl(getParentActivity(), link);
+            }
+
+            @Override
+            public void updateDrawState(android.text.TextPaint ds) {
+                ds.setColor(linkColor);
+                ds.setUnderlineText(false);
+            }
+        }, start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
 

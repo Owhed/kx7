@@ -1,0 +1,108 @@
+# Builds kx7-ios6.ipa: the separate Objective-C client for iOS 6.1.6 (iPhone 3GS, iPod touch 4G, armv7).
+# The code is in ios-legacy/. Current Xcode cannot build armv7 or for iOS below 11, so this runs on Linux with Theos,
+# the iOS clang/ld64 toolchain for Linux (L1ghtmann/llvm-project) and an SDK from theos/sdks; ldid gives the fake
+# signature. The .ipa installs on a jailbroken iOS 6 device with AppSync (Filza, iFile, ipainstaller).
+
+name: Build kx7-ios6.ipa
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ios-legacy/**'
+      - '.github/workflows/build_ipa_ios6.yml'
+  pull_request:
+    paths:
+      - 'ios-legacy/**'
+      - '.github/workflows/build_ipa_ios6.yml'
+  workflow_dispatch:
+    inputs:
+      sdk_url:
+        description: 'Optional: URL of a .tar.xz/.zip with iPhoneOS6.1.sdk to build against (empty: iPhoneOS10.3.sdk from theos/sdks)'
+        required: false
+        default: ''
+
+concurrency:
+  group: build-ipa-ios6-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      THEOS: ${{ github.workspace }}/theos
+
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            ios-legacy
+            .github
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q build-essential fakeroot rsync perl zip unzip xz-utils curl git libxml2 libncurses6 zlib1g
+
+      - name: Install Theos
+        run: |
+          git clone --quiet --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          mkdir -p "$THEOS/toolchain" "$THEOS/sdks"
+          # the same toolchain Theos' own install script uses on Linux
+          curl -fsSL --retry 5 "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-$(uname -m).tar.xz" \
+            | tar -xJ -C "$THEOS/toolchain"
+          ls "$THEOS/toolchain/linux/iphone/bin" | head -40
+          # ldid signs the app
+          sudo curl -fsSL --retry 5 -o /usr/local/bin/ldid "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_$(uname -m)"
+          sudo chmod +x /usr/local/bin/ldid
+          ldid 2>&1 | head -2 || true
+
+      - name: Get the SDK
+        env:
+          SDK_URL: ${{ inputs.sdk_url }}
+        run: |
+          if [ -n "$SDK_URL" ]; then
+            mkdir -p /tmp/sdk && cd /tmp/sdk
+            curl -fsSL --retry 5 -o sdk.archive "$SDK_URL"
+            (tar -xf sdk.archive || unzip -q sdk.archive)
+            SDK_DIR=$(find /tmp/sdk -maxdepth 3 -type d -name 'iPhoneOS6.1.sdk' | head -1)
+            [ -n "$SDK_DIR" ] || { echo "::error::No iPhoneOS6.1.sdk in $SDK_URL"; exit 1; }
+            mv "$SDK_DIR" "$THEOS/sdks/"
+            echo "KX_SDK=6.1" >> "$GITHUB_ENV"
+          else
+            # only the one SDK folder, not the whole theos/sdks repository
+            git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
+            git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
+            mv /tmp/theos-sdks/iPhoneOS10.3.sdk "$THEOS/sdks/"
+            echo "KX_SDK=10.3" >> "$GITHUB_ENV"
+          fi
+          ls "$THEOS/sdks"
+
+      - name: Build the app
+        working-directory: ios-legacy
+        run: |
+          make stage FINALPACKAGE=1 KX_SDK="$KX_SDK" messages=yes
+          APP=$(find .theos/_ -type d -name 'kx7.app' | head -1)
+          [ -n "$APP" ] || { echo "::error::kx7.app was not built"; exit 1; }
+          echo "APP=$GITHUB_WORKSPACE/ios-legacy/$APP" >> "$GITHUB_ENV"
+          ls -la "$APP"
+
+      - name: Check that the binary runs on iOS 6
+        run: python3 -I ios-legacy/tools/check_macho.py "$APP/kx7"
+
+      - name: Make kx7-ios6.ipa
+        run: |
+          mkdir -p /tmp/ipa/Payload out
+          cp -R "$APP" /tmp/ipa/Payload/
+          ldid -S "/tmp/ipa/Payload/kx7.app/kx7"
+          (cd /tmp/ipa && zip -qry "$GITHUB_WORKSPACE/out/kx7-ios6.ipa" Payload)
+          ls -la out
+
+      - name: Upload kx7-ios6.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: kx7-ios6.ipa
+          path: out/kx7-ios6.ipa
+          if-no-files-found: error
