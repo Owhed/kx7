@@ -15,6 +15,8 @@ on:
     paths-ignore:
       - 'releases/**'
       - 'android/**'
+      - 'ios-legacy/**'
+      - '.github/workflows/build_ipa_ios6.yml'
       - '**.md'
   workflow_dispatch:
 
