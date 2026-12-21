@@ -11,6 +11,9 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = kx7
 kx7_FILES = $(wildcard Sources/*.m)
 kx7_FRAMEWORKS = UIKit Foundation CoreGraphics
+# The theos/sdks stubs of libobjc have no struct-return message sends for armv7, though iOS 6's libobjc has them:
+# leave them for dyld to find at launch.
+kx7_LDFLAGS = -Wl,-U,_objc_msgSend_stret -Wl,-U,_objc_msgSendSuper_stret -Wl,-U,_objc_msgSendSuper2_stret
 kx7_CFLAGS = -fobjc-arc -std=gnu99 -Wall -Werror -Wunguarded-availability -Werror=unguarded-availability -Wno-deprecated-declarations -fno-modules
 
 include $(THEOS_MAKE_PATH)/application.mk
