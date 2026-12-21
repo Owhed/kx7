@@ -27,6 +27,9 @@ public final class KxUpdateCheck {
     public static final String REPO = "Owhed/kx7";
     public static final String CREATOR = "owhed";
     public static final String CREATOR_LINK = "https://t.me/" + CREATOR;
+    /** The author of the idea of kx7, shown under the creator in Settings. */
+    public static final String IDEA_AUTHOR = "y0kx7";
+    public static final String IDEA_AUTHOR_LINK = "https://t.me/" + IDEA_AUTHOR;
 
     private static final String LATEST_RELEASE = "https://api.github.com/repos/" + REPO + "/releases/latest";
     private static final String RELEASES_PAGE = "https://github.com/" + REPO + "/releases/latest";

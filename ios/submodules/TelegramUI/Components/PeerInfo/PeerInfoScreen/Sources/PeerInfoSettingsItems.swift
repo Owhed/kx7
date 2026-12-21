@@ -373,10 +373,16 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     items[.support]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_Tips, icon: PresentationResourcesSettings.tips, action: {
         interaction.openSettings(.tips)
     }))
-    // kx7: the version and the creator under the last section; a tap on @owhed opens that chat in kx7
+    // kx7: the version, the creator and the author of the idea under the last section; a tap on a name opens that chat in kx7
     let kxVersion = (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? ""
-    items[.support]!.append(PeerInfoScreenCommentItem(id: 3, text: "kx7 \(kxVersion) · " + MusicProText.localized("Created by", "Создатель:") + " [@\(KxUpdateCheck.creator)](\(KxUpdateCheck.creatorLink))", linkAction: { _ in
-        interaction.openSettings(.kxCreator)
+    let kxCreatorLine = "kx7 \(kxVersion) · " + MusicProText.localized("Created by", "Создатель:") + " [@\(KxUpdateCheck.creator)](\(KxUpdateCheck.creatorLink))"
+    let kxIdeaLine = MusicProText.localized("Idea by", "Создатель идеи") + " [@\(KxUpdateCheck.ideaAuthor)](\(KxUpdateCheck.ideaAuthorLink))"
+    items[.support]!.append(PeerInfoScreenCommentItem(id: 3, text: kxCreatorLine + "\n" + kxIdeaLine, linkAction: { action in
+        if case let .tap(url) = action, url == KxUpdateCheck.ideaAuthorLink {
+            interaction.openSettings(.kxIdeaAuthor)
+        } else {
+            interaction.openSettings(.kxCreator)
+        }
     }))
     
     var result: [(AnyHashable, [PeerInfoScreenItem])] = []

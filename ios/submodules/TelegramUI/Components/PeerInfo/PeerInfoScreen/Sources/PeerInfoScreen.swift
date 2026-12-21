@@ -199,6 +199,7 @@ enum PeerInfoSettingsSection {
     case musicStats // MusicPro
     case musicPro
     case kxCreator // kx7: the creator's Telegram, from the line under Settings
+    case kxIdeaAuthor // kx7: the Telegram of the author of the idea, from the same line
     case businessSetup
     case profile
     case premiumManagement

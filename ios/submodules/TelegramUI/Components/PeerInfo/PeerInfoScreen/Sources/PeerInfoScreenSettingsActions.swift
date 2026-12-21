@@ -300,6 +300,9 @@ extension PeerInfoScreenNode {
         case .kxCreator:
             // kx7: opens @owhed inside kx7, as any t.me link does
             self.openUrl(url: KxUpdateCheck.creatorLink, concealed: false, external: false)
+        case .kxIdeaAuthor:
+            // kx7: opens @y0kx7 inside kx7
+            self.openUrl(url: KxUpdateCheck.ideaAuthorLink, concealed: false, external: false)
         case .businessSetup:
             guard let controller = self.controller, !controller.presentAccountFrozenInfoIfNeeded() else {
                 return
