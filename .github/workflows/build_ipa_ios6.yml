@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
     inputs:
       sdk_url:
-        description: 'Optional: URL of a .tar.xz/.zip with iPhoneOS6.1.sdk to build against (empty: iPhoneOS9.3.sdk from theos/sdks)'
+        description: 'Optional: URL of a .tar.xz/.zip with iPhoneOS6.1.sdk to build against (empty: iPhoneOS10.3.sdk from theos/sdks)'
         required: false
         default: ''
 
@@ -74,9 +74,9 @@ jobs:
           else
             # only the one SDK folder, not the whole theos/sdks repository
             git clone --quiet --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git /tmp/theos-sdks
-            git -C /tmp/theos-sdks sparse-checkout set iPhoneOS9.3.sdk
-            mv /tmp/theos-sdks/iPhoneOS9.3.sdk "$THEOS/sdks/"
-            echo "KX_SDK=9.3" >> "$GITHUB_ENV"
+            git -C /tmp/theos-sdks sparse-checkout set iPhoneOS10.3.sdk
+            mv /tmp/theos-sdks/iPhoneOS10.3.sdk "$THEOS/sdks/"
+            echo "KX_SDK=10.3" >> "$GITHUB_ENV"
           fi
           ls "$THEOS/sdks"
 

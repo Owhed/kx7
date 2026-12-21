@@ -1,8 +1,8 @@
 # kx7 for iOS 6 (iPhone 3GS, iPod touch 4G): pure Objective-C, armv7, built with Theos.
 # The SDK only gives the headers and stubs to link against; -Wunguarded-availability turns every API newer than
-# the deployment target (iOS 6.0) into an error, so a newer SDK (theos/sdks iPhoneOS9.3.sdk) is safe to use.
+# the deployment target (iOS 6.0) into an error, so a newer SDK (theos/sdks iPhoneOS10.3.sdk) is safe to use.
 # KX_SDK=6.1 builds against iPhoneOS6.1.sdk when it is in $THEOS/sdks.
-KX_SDK ?= 9.3
+KX_SDK ?= 10.3
 TARGET := iphone:clang:$(KX_SDK):6.0
 ARCHS = armv7
 
@@ -11,6 +11,6 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME = kx7
 kx7_FILES = $(wildcard Sources/*.m)
 kx7_FRAMEWORKS = UIKit Foundation CoreGraphics
-kx7_CFLAGS = -fobjc-arc -std=gnu99 -Wall -Werror -Wunguarded-availability -Werror=unguarded-availability -Wno-deprecated-declarations
+kx7_CFLAGS = -fobjc-arc -std=gnu99 -Wall -Werror -Wunguarded-availability -Werror=unguarded-availability -Wno-deprecated-declarations -fno-modules
 
 include $(THEOS_MAKE_PATH)/application.mk
