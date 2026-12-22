@@ -794,6 +794,36 @@ static int64_t KXRandomId(void) {
     [self performOutgoing:outgoing];
 }
 
+- (void)sendVoiceData:(NSData *)oggData duration:(int)duration waveform:(NSData *)waveform toPeer:(NSString *)peer {
+    if ([KXPeers inputPeerForPeer:peer] == nil || oggData == nil) {
+        return;
+    }
+    KXOutgoing *outgoing = [[KXOutgoing alloc] init];
+    outgoing.peer = peer;
+    outgoing.localId = _nextLocalId--;
+    outgoing.randomId = KXRandomId();
+    outgoing.method = @"messages.sendMedia";
+    outgoing.photoData = oggData;
+    outgoing.uploadName = @"voice.ogg";
+    outgoing.uploadMime = @"audio/ogg";
+    NSMutableDictionary *fields = [@{@"voice": @YES, @"duration": @(duration)} mutableCopy];
+    if (waveform != nil) {
+        fields[@"waveform"] = waveform;
+    }
+    KXTLObject *attribute = [KXTLObject objectWithPredicate:@"documentAttributeAudio" fields:fields];
+    outgoing.uploadAttributes = @[attribute];
+    _outgoingByLocalId[@(outgoing.localId)] = outgoing;
+    _outgoingByRandomId[@(outgoing.randomId)] = outgoing;
+    // the local copy plays from the cache, under the document's key
+    KXTLObject *document = [KXTLObject objectWithPredicate:@"document" fields:@{
+        @"id": @(outgoing.randomId), @"access_hash": @0, @"file_reference": [NSData data], @"date": @0, @"mime_type": @"audio/ogg",
+        @"size": @(oggData.length), @"thumbs": @[], @"dc_id": @0, @"attributes": @[attribute]}];
+    [[KXFiles shared] storeData:oggData forKey:[KXFiles keyForDocument:document]];
+    KXTLObject *media = [KXTLObject objectWithPredicate:@"messageMediaDocument" fields:@{@"document": document, @"voice": @YES}];
+    [self putLocalMessage:[self localMessageWithId:outgoing.localId peer:peer text:@"" media:media replyTo:0] peer:peer];
+    [self performOutgoing:outgoing];
+}
+
 - (void)performOutgoing:(KXOutgoing *)outgoing {
     outgoing.failed = false;
     [[NSNotificationCenter defaultCenter] postNotificationName:KXOutgoingStateChangedNotification object:self userInfo:@{@"peer": outgoing.peer}];

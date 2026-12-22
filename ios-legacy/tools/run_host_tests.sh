@@ -21,3 +21,11 @@ mkdir -p "$OUT/lottie-frames"
 $HOSTCC $HOSTFLAGS -DKX_LOTTIE_HOST -ITests/host_include -IMtProtoKit/PublicHeaders -ISources/Media \
   Tests/LottieTests.m Sources/Media/KXLottie.m MtProtoKit/Sources/MTGzip.m MtProtoKit/Sources/MTLogging.m -lcairo -lm -o "$OUT/lottie"
 find ../ios -name '*.tgs' -print0 | xargs -0 "$OUT/lottie" "$OUT/lottie-frames" | tail -1
+# voice messages: libopus + libogg + opusfile (the same sources and defines as the app)
+OPUSFLAGS="-IThirdParty/opus/include -IThirdParty/opus/include/opus -IThirdParty/opus/celt -IThirdParty/opus/silk -IThirdParty/opus/silk/fixed -IThirdParty/opus/src -IThirdParty/ogg/include -IThirdParty/opusfile/include -DOPUS_BUILD -DFIXED_POINT -DDISABLE_FLOAT_API -DUSE_ALLOCA -DHAVE_LRINT -DHAVE_LRINTF -DOP_FIXED_POINT -DOP_DISABLE_FLOAT_API -DOP_DISABLE_HTTP"
+mkdir -p "$OUT/opus-obj"
+for f in $(find ThirdParty/opus ThirdParty/ogg ThirdParty/opusfile -name '*.c'); do
+  cc -c -O2 $OPUSFLAGS -w "$f" -o "$OUT/opus-obj/$(echo "$f" | tr '/' '_').o"
+done
+$HOSTCC $HOSTFLAGS $OPUSFLAGS -ISources/Media Tests/OpusTests.m Sources/Media/KXOpus.m "$OUT"/opus-obj/*.o -lm -o "$OUT/opus"
+"$OUT/opus" ../ios/Telegram/WatchApp/Packages/OpusKit/Tests/OpusKitTests/Resources/voice_note.ogg ../ios/submodules/TelegramVoip/Tests/Fixtures/listener-audio.ogg

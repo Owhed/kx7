@@ -8,6 +8,7 @@
 #import "KXPeers.h"
 #import "KXFiles.h"
 #import "KXLottie.h"
+#import "KXVoice.h"
 #import "KXAccount.h"
 #import "KXMediaViewer.h"
 #import "KXProfileController.h"
@@ -44,6 +45,9 @@ static const CGFloat KXTextFontSize = 16;
 @property (nonatomic, strong) NSString *documentTitle;
 @property (nonatomic, strong) NSString *documentSubtitle;
 @property (nonatomic) CGSize mediaSize;
+@property (nonatomic) bool voice;
+@property (nonatomic, strong) NSData *waveform;
+@property (nonatomic) int duration;
 // layout
 @property (nonatomic) CGFloat layoutWidth;
 @property (nonatomic) CGFloat height;
@@ -97,6 +101,9 @@ static UIColor *KXColorForName(NSString *name) {
 @property (nonatomic, strong) UIImageView *serviceBackground;
 @property (nonatomic, strong) CALayer *roundLayer; // the playing round video
 @property (nonatomic, strong) KXLottieView *lottieView; // animated sticker
+@property (nonatomic, strong) UIImageView *voiceGlyph;
+@property (nonatomic, strong) KXWaveformView *waveformView;
+- (void)updateVoice;
 @end
 
 @implementation KXMessageCell
@@ -143,6 +150,10 @@ static UIColor *KXColorForName(NSString *name) {
         _documentIcon = [[UIView alloc] init];
         _documentIcon.layer.cornerRadius = 22;
         [self.contentView addSubview:_documentIcon];
+        _voiceGlyph = [[UIImageView alloc] initWithFrame:CGRectMake(12, 12, 20, 20)];
+        [_documentIcon addSubview:_voiceGlyph];
+        _waveformView = [[KXWaveformView alloc] init];
+        [self.contentView addSubview:_waveformView];
         _documentTitleLabel = [self label:[UIFont boldSystemFontOfSize:15] color:[UIColor blackColor] lines:1];
         _documentTitleLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
         _documentSubtitleLabel = [self label:[UIFont systemFontOfSize:13] color:[KXTheme secondaryTextColor] lines:1];
@@ -201,7 +212,12 @@ static UIColor *KXColorForName(NSString *name) {
     bool document = item.kind == KXItemKindDocument;
     _documentIcon.hidden = !document;
     _documentIcon.backgroundColor = item.outgoing ? [KXTheme outgoingSecondaryColor] : [KXTheme accentColor];
-    _documentTitleLabel.hidden = !document;
+    _documentTitleLabel.hidden = !document || item.voice;
+    _waveformView.hidden = !document || !item.voice;
+    _voiceGlyph.hidden = !item.voice;
+    _waveformView.waveform = item.waveform;
+    _waveformView.color = item.outgoing ? [KXTheme outgoingSecondaryColor] : [UIColor colorWithWhite:0.75f alpha:1];
+    _waveformView.playedColor = item.outgoing ? [UIColor colorWithRed:0.2f green:0.55f blue:0.2f alpha:1] : [KXTheme accentColor];
     _documentSubtitleLabel.hidden = !document;
     _documentTitleLabel.text = item.documentTitle;
     _documentSubtitleLabel.text = item.documentSubtitle;
@@ -232,7 +248,28 @@ static UIColor *KXColorForName(NSString *name) {
         _stateView.image = [KXTheme checkmarkImageDouble:read color:secondary];
     }
     [self loadMedia];
+    [self updateVoice];
     [self setNeedsLayout];
+}
+
+- (void)updateVoice {
+    KXChatItem *item = _item;
+    if (!item.voice) {
+        return;
+    }
+    KXVoicePlayer *player = [KXVoicePlayer shared];
+    bool current = player.documentId != 0 && player.documentId == [item.document int64:@"id"];
+    bool playing = current && !player.loading && player.currentTime > 0;
+    _voiceGlyph.image = [KXTheme voiceGlyphPlaying:current && !player.loading];
+    if (current && player.loading) {
+        [_spinner startAnimating];
+        _voiceGlyph.hidden = true;
+    } else {
+        [_spinner stopAnimating];
+        _voiceGlyph.hidden = false;
+    }
+    _waveformView.progress = playing && player.duration > 0 ? (float)(player.currentTime / player.duration) : 0;
+    _documentSubtitleLabel.text = playing ? KXDurationString((int)player.currentTime) : item.documentSubtitle;
 }
 
 - (void)loadMedia {
@@ -411,6 +448,7 @@ static NSCache *KXStickerCache(void) {
     if (item.kind == KXItemKindDocument) {
         _documentIcon.frame = CGRectMake(media.origin.x, media.origin.y, 44, 44);
         _documentTitleLabel.frame = CGRectMake(media.origin.x + 52, media.origin.y + 3, media.size.width - 52, 19);
+        _waveformView.frame = CGRectMake(media.origin.x + 52, media.origin.y + 2, media.size.width - 52, 20);
         _documentSubtitleLabel.frame = CGRectMake(media.origin.x + 52, media.origin.y + 23, media.size.width - 52, 17);
         _spinner.center = CGPointMake(CGRectGetMidX(_documentIcon.frame), CGRectGetMidY(_documentIcon.frame));
     } else {
@@ -440,7 +478,12 @@ static NSCache *KXStickerCache(void) {
 @property (nonatomic, strong) UITextView *textView;
 @property (nonatomic, strong) UIButton *attachButton;
 @property (nonatomic, strong) UIButton *sendButton;
+@property (nonatomic, strong) UIButton *micButton;
+@property (nonatomic, strong) UIView *recordingPanel;   // covers the field while a voice message records
+@property (nonatomic, strong) UIView *recordingDot;
+@property (nonatomic, strong) UILabel *recordingLabel;
 @property (nonatomic, strong) UILabel *placeholder;
+- (void)updateButtons;
 @property (nonatomic, strong) UIView *replyPanel;
 @property (nonatomic, strong) UILabel *replyNameLabel;
 @property (nonatomic, strong) UILabel *replyTextLabel;
@@ -485,6 +528,22 @@ static NSCache *KXStickerCache(void) {
         _sendButton = [UIButton buttonWithType:UIButtonTypeCustom];
         [_sendButton setImage:[KXTheme sendIcon] forState:UIControlStateNormal];
         [self addSubview:_sendButton];
+        _micButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        [_micButton setImage:[KXTheme micIcon] forState:UIControlStateNormal];
+        [self addSubview:_micButton];
+        _recordingPanel = [[UIView alloc] init];
+        _recordingPanel.backgroundColor = self.backgroundColor;
+        _recordingPanel.hidden = true;
+        [self addSubview:_recordingPanel];
+        _recordingDot = [[UIView alloc] initWithFrame:CGRectMake(16, 0, 10, 10)];
+        _recordingDot.backgroundColor = [UIColor redColor];
+        _recordingDot.layer.cornerRadius = 5;
+        [_recordingPanel addSubview:_recordingDot];
+        _recordingLabel = [[UILabel alloc] init];
+        _recordingLabel.font = [UIFont systemFontOfSize:15];
+        _recordingLabel.backgroundColor = [UIColor clearColor];
+        _recordingLabel.adjustsFontSizeToFitWidth = true;
+        [_recordingPanel addSubview:_recordingLabel];
         _replyPanel = [[UIView alloc] init];
         [self addSubview:_replyPanel];
         _replyBar = [[UIView alloc] init];
@@ -551,6 +610,16 @@ static NSCache *KXStickerCache(void) {
     _placeholder.frame = CGRectMake(10, 0, _field.bounds.size.width - 20, MIN(fieldHeight, 34));
     _attachButton.frame = CGRectMake(0, size.height - 44, 44, 44);
     _sendButton.frame = CGRectMake(size.width - 44, size.height - 44, 44, 44);
+    _micButton.frame = _sendButton.frame;
+    _recordingPanel.frame = CGRectMake(0, size.height - 44, size.width - 44, 44);
+    _recordingDot.center = CGPointMake(21, 22);
+    _recordingLabel.frame = CGRectMake(34, 0, size.width - 44 - 40, 44);
+}
+
+- (void)updateButtons {
+    bool empty = [_textView.text stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length == 0;
+    _sendButton.hidden = empty;
+    _micButton.hidden = !empty;
 }
 
 @end
@@ -582,6 +651,9 @@ static NSCache *KXStickerCache(void) {
     AVPlayer *_roundPlayer;
     AVPlayerLayer *_roundLayer;
     int32_t _roundMessageId;
+    KXVoiceRecorder *_recorder;
+    NSTimer *_voiceTimer;
+    bool _recordCancelled;
 }
 
 
@@ -597,6 +669,7 @@ static NSCache *KXStickerCache(void) {
         [center addObserver:self selector:@selector(outgoingChanged:) name:KXOutgoingStateChangedNotification object:nil];
         [center addObserver:self selector:@selector(peersChanged:) name:KXPeersChangedNotification object:nil];
         [center addObserver:self selector:@selector(typing:) name:KXTypingNotification object:nil];
+        [center addObserver:self selector:@selector(voiceChanged:) name:KXVoicePlayerChangedNotification object:nil];
         [center addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillShowNotification object:nil];
         [center addObserver:self selector:@selector(keyboardWillChange:) name:UIKeyboardWillHideNotification object:nil];
     }
@@ -624,6 +697,11 @@ static NSCache *KXStickerCache(void) {
     _inputBar.textView.delegate = self;
     [_inputBar.sendButton addTarget:self action:@selector(send) forControlEvents:UIControlEventTouchUpInside];
     [_inputBar.attachButton addTarget:self action:@selector(attach) forControlEvents:UIControlEventTouchUpInside];
+    [_inputBar.micButton addTarget:self action:@selector(recordStart) forControlEvents:UIControlEventTouchDown];
+    [_inputBar.micButton addTarget:self action:@selector(recordFinish) forControlEvents:UIControlEventTouchUpInside];
+    [_inputBar.micButton addTarget:self action:@selector(recordCancel) forControlEvents:UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    [_inputBar.micButton addTarget:self action:@selector(recordDragged) forControlEvents:UIControlEventTouchDragExit | UIControlEventTouchDragEnter];
+    [_inputBar updateButtons];
     [_inputBar.replyCloseButton addTarget:self action:@selector(cancelReply) forControlEvents:UIControlEventTouchUpInside];
     [view addSubview:_inputBar];
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tableTapped:)];
@@ -687,6 +765,8 @@ static NSCache *KXStickerCache(void) {
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     [self stopRound];
+    [self recordCancel];
+    [[KXVoicePlayer shared] stop];
     if ([[KXAccount shared].visiblePeer isEqualToString:_peer]) {
         [KXAccount shared].visiblePeer = nil;
     }
@@ -944,6 +1024,9 @@ static NSCache *KXStickerCache(void) {
             } else if ([attribute is:@"documentAttributeAudio"]) {
                 if ([attribute flag:@"voice"]) {
                     item.documentTitle = @"Голосовое сообщение";
+                    item.voice = true;
+                    item.waveform = [attribute[@"waveform"] isKindOfClass:[NSData class]] ? attribute[@"waveform"] : nil;
+                    item.duration = [attribute int32:@"duration"];
                 } else {
                     NSString *title = [attribute string:@"title"];
                     NSString *performer = [attribute string:@"performer"];
@@ -951,7 +1034,7 @@ static NSCache *KXStickerCache(void) {
                         item.documentTitle = performer.length > 0 ? [NSString stringWithFormat:@"%@ — %@", performer, title] : title;
                     }
                 }
-                item.documentSubtitle = [NSString stringWithFormat:@"%@, %@", KXDurationString([attribute int32:@"duration"]), [KXFiles sizeString:[document int64:@"size"]]];
+                item.documentSubtitle = item.voice ? KXDurationString([attribute int32:@"duration"]) : [NSString stringWithFormat:@"%@, %@", KXDurationString([attribute int32:@"duration"]), [KXFiles sizeString:[document int64:@"size"]]];
             }
         }
     } else if (media != nil && ![media is:@"messageMediaEmpty"] && ![media is:@"messageMediaWebPage"]) {
@@ -1014,7 +1097,7 @@ static NSCache *KXStickerCache(void) {
         contentWidth = MAX(contentWidth, mediaSize.width);
     } else if (item.kind == KXItemKindDocument) {
         CGFloat titleWidth = MAX([item.documentTitle sizeWithFont:[UIFont boldSystemFontOfSize:15]].width, [item.documentSubtitle sizeWithFont:[UIFont systemFontOfSize:13]].width);
-        mediaSize = CGSizeMake(MIN(inner, 52 + titleWidth), 44);
+        mediaSize = CGSizeMake(MIN(inner, item.voice ? 52 + MIN(160, 60 + item.duration * 4) : 52 + titleWidth), 44);
         contentWidth = MAX(contentWidth, mediaSize.width);
     } else if (item.kind == KXItemKindSticker) {
         CGFloat side = 150;
@@ -1244,6 +1327,8 @@ static NSCache *KXStickerCache(void) {
     } else if (item.kind == KXItemKindPhoto && CGRectContainsPoint(item.mediaFrame, inCell)) {
         KXMessageCell *cell = (KXMessageCell *)[_tableView cellForRowAtIndexPath:indexPath];
         [KXMediaViewer showPhoto:item.photo thumbnail:cell.mediaView.image from:self];
+    } else if (item.voice && CGRectContainsPoint(CGRectInset(item.mediaFrame, -4, -4), inCell)) {
+        [[KXVoicePlayer shared] toggleDocument:item.document];
     } else if ((item.kind == KXItemKindVideo || item.kind == KXItemKindDocument) && CGRectContainsPoint(CGRectInset(item.mediaFrame, -4, -4), inCell)) {
         KXMessageCell *cell = (KXMessageCell *)[_tableView cellForRowAtIndexPath:indexPath];
         [cell.spinner startAnimating];
@@ -1255,6 +1340,106 @@ static NSCache *KXStickerCache(void) {
     } else {
         [self openLinkInItem:item];
     }
+}
+
+// --- voice messages: hold the microphone to record, release to send, slide off to cancel
+
+- (void)voiceChanged:(NSNotification *)__unused notification {
+    [self updateVisibleVoiceCells];
+    KXVoicePlayer *player = [KXVoicePlayer shared];
+    if (player.documentId != 0 && _recorder == nil) {
+        [self startVoiceTimer];
+    }
+}
+
+- (void)updateVisibleVoiceCells {
+    for (UITableViewCell *cell in _tableView.visibleCells) {
+        if ([cell isKindOfClass:[KXMessageCell class]]) {
+            [(KXMessageCell *)cell updateVoice];
+        }
+    }
+}
+
+- (void)startVoiceTimer {
+    if (_voiceTimer == nil) {
+        _voiceTimer = [NSTimer scheduledTimerWithTimeInterval:0.2 target:self selector:@selector(voiceTick) userInfo:nil repeats:YES];
+    }
+}
+
+- (void)voiceTick {
+    if (_recorder != nil) {
+        int seconds = (int)_recorder.currentTime;
+        _inputBar.recordingLabel.text = _recordCancelled
+            ? @"Отпустите, чтобы отменить"
+            : [NSString stringWithFormat:@"%d:%02d   Отпустите, чтобы отправить. Уведите палец, чтобы отменить", seconds / 60, seconds % 60];
+        _inputBar.recordingLabel.textColor = _recordCancelled ? [UIColor redColor] : [UIColor blackColor];
+        _inputBar.recordingDot.alpha = 0.35f + 0.65f * _recorder.level;
+        if (_recorder.currentTime > 600) {
+            [self recordFinish]; // ten minutes at most
+        }
+        return;
+    }
+    if ([KXVoicePlayer shared].documentId == 0) {
+        [_voiceTimer invalidate];
+        _voiceTimer = nil;
+    }
+    [self updateVisibleVoiceCells];
+}
+
+- (void)recordStart {
+    [[KXVoicePlayer shared] stop];
+    [self stopRound];
+    _recorder = [[KXVoiceRecorder alloc] init];
+    if (![_recorder start]) {
+        _recorder = nil;
+        [KXTheme showAlertWithTitle:nil message:@"Не удалось включить микрофон."];
+        return;
+    }
+    _recordCancelled = false;
+    _inputBar.recordingPanel.hidden = false;
+    [self startVoiceTimer];
+    [self voiceTick];
+    [[KXAccount shared] sendTypingToPeer:_peer];
+}
+
+- (void)recordDragged {
+    if (_recorder != nil) {
+        _recordCancelled = !_inputBar.micButton.touchInside;
+        [self voiceTick];
+    }
+}
+
+- (void)endRecordingUI {
+    _inputBar.recordingPanel.hidden = true;
+    [_voiceTimer invalidate];
+    _voiceTimer = nil;
+    if ([KXVoicePlayer shared].documentId != 0) {
+        [self startVoiceTimer];
+    }
+}
+
+- (void)recordCancel {
+    if (_recorder == nil) {
+        return;
+    }
+    [_recorder cancel];
+    _recorder = nil;
+    [self endRecordingUI];
+}
+
+- (void)recordFinish {
+    if (_recorder == nil) {
+        return;
+    }
+    KXVoiceRecorder *recorder = _recorder;
+    _recorder = nil;
+    [self endRecordingUI];
+    NSString *peer = _peer;
+    [recorder stopWithCompletion:^(NSData *ogg, int duration, NSData *waveform) {
+        if (ogg != nil) {
+            [[KXAccount shared] sendVoiceData:ogg duration:duration waveform:waveform toPeer:peer];
+        }
+    }];
 }
 
 // --- round videos: play in place, in the circle
@@ -1429,6 +1614,7 @@ static NSCache *KXStickerCache(void) {
 
 - (void)textViewDidChange:(UITextView *)textView {
     _inputBar.placeholder.hidden = textView.text.length > 0;
+    [_inputBar updateButtons];
     CGFloat height = [_inputBar preferredHeight];
     if (fabs(height - _inputBar.frame.size.height) > 0.5) {
         bool atBottom = [self isAtBottom];

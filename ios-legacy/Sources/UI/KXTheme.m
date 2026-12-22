@@ -239,6 +239,44 @@
     return image;
 }
 
++ (UIImage *)micIcon {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(30, 30), false, 0.0f);
+    UIColor *color = [self accentColor];
+    [color setFill];
+    [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(11, 4, 8, 14) cornerRadius:4] fill];
+    [color setStroke];
+    UIBezierPath *arc = [UIBezierPath bezierPathWithArcCenter:CGPointMake(15, 13) radius:7.5f startAngle:0 endAngle:(CGFloat)M_PI clockwise:YES];
+    [arc moveToPoint:CGPointMake(15, 20.5f)];
+    [arc addLineToPoint:CGPointMake(15, 25)];
+    [arc moveToPoint:CGPointMake(11, 25.5f)];
+    [arc addLineToPoint:CGPointMake(19, 25.5f)];
+    arc.lineWidth = 2;
+    arc.lineCapStyle = kCGLineCapRound;
+    [arc stroke];
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
++ (UIImage *)voiceGlyphPlaying:(bool)playing {
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(20, 20), false, 0.0f);
+    [[UIColor whiteColor] setFill];
+    if (playing) {
+        UIRectFill(CGRectMake(4, 3, 4.5f, 14));
+        UIRectFill(CGRectMake(11.5f, 3, 4.5f, 14));
+    } else {
+        UIBezierPath *triangle = [UIBezierPath bezierPath];
+        [triangle moveToPoint:CGPointMake(6, 3)];
+        [triangle addLineToPoint:CGPointMake(17, 10)];
+        [triangle addLineToPoint:CGPointMake(6, 17)];
+        [triangle closePath];
+        [triangle fill];
+    }
+    UIImage *image = UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    return image;
+}
+
 + (UIButton *)filledButtonWithTitle:(NSString *)title {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     UIGraphicsBeginImageContextWithOptions(CGSizeMake(20, 20), false, 0.0f);

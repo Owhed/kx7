@@ -35,6 +35,7 @@ extern NSString *const KXOutgoingStateChangedNotification;  // userInfo: peer
 - (void)sendText:(NSString *)text toPeer:(NSString *)peer replyTo:(int32_t)replyToId;
 - (void)sendPhotoData:(NSData *)jpegData width:(int)width height:(int)height toPeer:(NSString *)peer;
 - (void)sendRoundVideoData:(NSData *)mp4Data thumbnail:(NSData *)jpegThumbnail duration:(int)duration side:(int)side toPeer:(NSString *)peer;
+- (void)sendVoiceData:(NSData *)oggData duration:(int)duration waveform:(NSData *)waveform toPeer:(NSString *)peer;
 - (void)resendMessage:(KXTLObject *)message;
 - (void)discardFailedMessage:(KXTLObject *)message;
 - (void)deleteMessages:(NSArray *)messageIds peer:(NSString *)peer forEveryone:(bool)forEveryone;

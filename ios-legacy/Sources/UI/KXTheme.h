@@ -28,6 +28,8 @@
 + (UIImage *)clockImageWithColor:(UIColor *)color;
 + (UIImage *)attachIcon;
 + (UIImage *)sendIcon;
++ (UIImage *)micIcon;
++ (UIImage *)voiceGlyphPlaying:(bool)playing; // white, for the round voice button
 
 + (UIButton *)filledButtonWithTitle:(NSString *)title;
 

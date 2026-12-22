@@ -7,10 +7,10 @@ TOOLCHAIN=${TOOLCHAIN:-/opt/kx/toolchain/linux/iphone/bin}
 SDK=${SDK:-/opt/kx/sdks/iPhoneOS10.3.sdk}
 OUT=${OUT:-/tmp/kx7-local}
 mkdir -p "$OUT/obj"
-INCLUDES="-include MtProtoKit/Sources/KXLegacyCompat.h -IMtProtoKit/PublicHeaders -IMtProtoKit/Sources -IMtProtoKit/Crypto -IThirdParty/libtommath -IThirdParty/libwebp $(find Sources -type d | sed 's/^/-I/')"
+INCLUDES="-include MtProtoKit/Sources/KXLegacyCompat.h -IMtProtoKit/PublicHeaders -IMtProtoKit/Sources -IMtProtoKit/Crypto -IThirdParty/libtommath -IThirdParty/libwebp -IThirdParty/opus/include -IThirdParty/opus/include/opus -IThirdParty/opus/celt -IThirdParty/opus/silk -IThirdParty/opus/silk/fixed -IThirdParty/opus/src -IThirdParty/ogg/include -IThirdParty/opusfile/include -DOPUS_BUILD -DFIXED_POINT -DDISABLE_FLOAT_API -DUSE_ALLOCA -DHAVE_LRINT -DHAVE_LRINTF -DOP_FIXED_POINT -DOP_DISABLE_FLOAT_API -DOP_DISABLE_HTTP $(find Sources -type d | sed 's/^/-I/')"
 COMMON="-target armv7-apple-ios6.0 -isysroot $SDK -Os -fno-modules"
 WARN="-Wall -Werror -Wunguarded-availability -Werror=unguarded-availability -Wno-deprecated-declarations"
-FILES="$(find Sources MtProtoKit/Sources MtProtoKit/Crypto -name '*.m') $(ls ThirdParty/libtommath/*.c) $(find ThirdParty/libwebp -name '*.c')"
+FILES="$(find Sources MtProtoKit/Sources MtProtoKit/Crypto -name '*.m') $(ls ThirdParty/libtommath/*.c) $(find ThirdParty/libwebp ThirdParty/opus ThirdParty/ogg ThirdParty/opusfile -name '*.c')"
 pids=(); objs=()
 for f in $FILES; do
   o="$OUT/obj/$(echo "$f" | tr '/' '_').o"
