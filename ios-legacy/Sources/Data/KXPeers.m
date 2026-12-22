@@ -208,7 +208,17 @@
     } else if ([p isEqualToString:@"messageActionHistoryClear"]) {
         return @"История очищена";
     } else if ([p isEqualToString:@"messageActionPhoneCall"]) {
-        return [message flag:@"out"] ? @"Исходящий звонок" : @"Входящий звонок";
+        bool video = [action flag:@"video"];
+        NSString *kind = video ? @"видеозвонок" : @"звонок";
+        if ([[action object:@"reason"] is:@"phoneCallDiscardReasonMissed"]) {
+            return [message flag:@"out"] ? [NSString stringWithFormat:@"Отменённый %@", kind] : [NSString stringWithFormat:@"Пропущенный %@", kind];
+        }
+        if ([[action object:@"reason"] is:@"phoneCallDiscardReasonBusy"]) {
+            return [NSString stringWithFormat:@"Отклонённый %@", kind];
+        }
+        NSString *title = [NSString stringWithFormat:@"%@ %@", [message flag:@"out"] ? @"Исходящий" : @"Входящий", kind];
+        int32_t duration = [action int32:@"duration"];
+        return duration > 0 ? [NSString stringWithFormat:@"%@ (%d:%02d)", title, duration / 60, duration % 60] : title;
     } else if ([p isEqualToString:@"messageActionContactSignUp"]) {
         return [NSString stringWithFormat:@"%@ теперь в Telegram", who];
     } else if ([p isEqualToString:@"messageActionScreenshotTaken"]) {

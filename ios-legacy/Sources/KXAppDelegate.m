@@ -6,6 +6,9 @@
 #import "KXAuthControllers.h"
 #import "KXDialogsController.h"
 #import "KXProfileController.h"
+#import "KXCalls.h"
+#import "KXCallController.h"
+#import "KXTL.h"
 
 @implementation KXAppDelegate
 
@@ -14,6 +17,7 @@
     self.window = [[UIWindow alloc] initWithFrame:[[UIScreen mainScreen] bounds]];
     self.window.backgroundColor = [UIColor whiteColor];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(accountChanged:) name:KXAccountStateChangedNotification object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(incomingCall:) name:KXIncomingCallNotification object:nil];
     [[KXAccount shared] start];
     [self showRoot];
     [self.window makeKeyAndVisible];
@@ -43,6 +47,18 @@
     } else {
         self.window.rootViewController = root;
     }
+}
+
+- (void)incomingCall:(NSNotification *)notification {
+    UIViewController *top = self.window.rootViewController;
+    while (top.presentedViewController != nil) {
+        top = top.presentedViewController;
+    }
+    if ([top isKindOfClass:[KXCallController class]]) {
+        return;
+    }
+    KXTLObject *call = notification.userInfo[@"call"];
+    [top presentViewController:[[KXCallController alloc] initWithPeer:notification.userInfo[@"peer"] callId:[call int64:@"id"]] animated:true completion:nil];
 }
 
 - (void)accountChanged:(NSNotification *)__unused notification {

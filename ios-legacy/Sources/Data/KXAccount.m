@@ -7,6 +7,8 @@
 #import "KXStore.h"
 #import "KXPeers.h"
 #import "KXFiles.h"
+#import "KXStories.h"
+#import "KXCalls.h"
 
 NSString *const KXAccountStateChangedNotification = @"KXAccountStateChangedNotification";
 NSString *const KXSyncStateChangedNotification = @"KXSyncStateChangedNotification";
@@ -181,6 +183,7 @@ static int64_t KXRandomId(void) {
     [[NSUserDefaults standardUserDefaults] synchronize];
     [[KXStore shared] wipe];
     [[KXFiles shared] clearCache];
+    [[KXStories shared] clear];
     [[KXNetwork shared] resetSession];
     [[NSNotificationCenter defaultCenter] postNotificationName:KXAccountStateChangedNotification object:self];
 }
@@ -403,6 +406,10 @@ static int64_t KXRandomId(void) {
     } else if ([p isEqualToString:@"updateChannelUserTyping"]) {
         NSString *from = KXPeerKeyFromPeer([update object:@"from_id"]);
         [[NSNotificationCenter defaultCenter] postNotificationName:KXTypingNotification object:self userInfo:@{@"peer": [NSString stringWithFormat:@"h%lld", [update int64:@"channel_id"]], @"userId": @(KXPeerKeyId(from))}];
+    } else if ([p isEqualToString:@"updateStory"] || [p isEqualToString:@"updateReadStories"]) {
+        [[KXStories shared] applyUpdate:update];
+    } else if ([p isEqualToString:@"updatePhoneCall"]) {
+        [[KXCalls shared] applyUpdate:update];
     } else if ([p isEqualToString:@"updateChannel"]) {
         // left or joined a channel, or its rights changed: the next getDialogs shows it
     } else if ([p isEqualToString:@"updateDialogPinned"]) {
@@ -481,6 +488,7 @@ static int64_t KXRandomId(void) {
 // --- dialogs
 
 - (void)reloadDialogs {
+    [[KXStories shared] reload];
     _dialogsOffsetDate = 0;
     _dialogsOffsetId = 0;
     _dialogsOffsetPeer = nil;

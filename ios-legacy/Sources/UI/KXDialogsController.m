@@ -9,6 +9,8 @@
 #import "KXFiles.h"
 #import "KXAccount.h"
 #import "KXChatController.h"
+#import "KXStoryViewer.h"
+#import "KXStories.h"
 
 @implementation KXPeerCell
 
@@ -109,6 +111,7 @@
 @end
 
 @implementation KXDialogsController {
+    KXStoriesBar *_storiesBar;
     NSArray *_dialogs;
     NSMutableDictionary *_typing; // peer -> date until
 }
@@ -140,8 +143,21 @@
     self.tableView.separatorColor = [KXTheme separatorColor];
     self.refreshControl = [[UIRefreshControl alloc] init];
     [self.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
+    _storiesBar = [[KXStoriesBar alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 94)];
+    _storiesBar.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    _storiesBar.controller = self;
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(storiesChanged:) name:KXStoriesChangedNotification object:nil];
+    [self storiesChanged:nil];
     [self reload];
     [self stateChanged:nil];
+}
+
+- (void)storiesChanged:(NSNotification *)__unused notification {
+    [_storiesBar reload];
+    UIView *header = [_storiesBar isEmpty] ? nil : _storiesBar;
+    if (self.tableView.tableHeaderView != header) {
+        self.tableView.tableHeaderView = header;
+    }
 }
 
 - (void)viewWillAppear:(BOOL)animated {

@@ -17,6 +17,10 @@
 - (void)cancelDownloadForKey:(NSString *)key;
 - (bool)isDownloadingKey:(NSString *)key;
 
+// Downloads a document and gives a file with its real name and extension (what the system players need)
+- (void)fileForDocument:(KXTLObject *)document completion:(void (^)(NSString *path))completion;
+- (NSString *)readyFileForDocument:(KXTLObject *)document; // nil until downloaded
+
 - (void)uploadData:(NSData *)data name:(NSString *)name completion:(void (^)(KXTLObject *inputFile))completion;
 
 // Pictures: decoded off the main thread, kept in memory
@@ -36,5 +40,8 @@
 + (NSString *)keyForDocument:(KXTLObject *)document;
 + (KXTLObject *)locationForDocument:(KXTLObject *)document;
 + (NSString *)sizeString:(int64_t)size;
++ (KXTLObject *)videoAttributeOfDocument:(KXTLObject *)document;
++ (KXTLObject *)thumbnailLocationOfDocument:(KXTLObject *)document key:(NSString **)key maxSide:(int)maxSide;
++ (UIImage *)strippedThumbnailOfDocument:(KXTLObject *)document;
 
 @end

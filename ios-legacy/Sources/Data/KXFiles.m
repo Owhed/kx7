@@ -525,4 +525,78 @@ static UIImage *KXRoundImage(UIImage *image, CGFloat side) {
     return [NSString stringWithFormat:@"%.1f МБ", size / (1024.0 * 1024.0)];
 }
 
++ (KXTLObject *)videoAttributeOfDocument:(KXTLObject *)document {
+    for (KXTLObject *attribute in [document array:@"attributes"]) {
+        if ([attribute is:@"documentAttributeVideo"]) {
+            return attribute;
+        }
+    }
+    return nil;
+}
+
++ (KXTLObject *)thumbnailLocationOfDocument:(KXTLObject *)document key:(NSString **)key maxSide:(int)maxSide {
+    KXTLObject *best = nil;
+    for (KXTLObject *thumb in [document array:@"thumbs"]) {
+        if (![thumb is:@"photoSize"] && ![thumb is:@"photoSizeProgressive"]) {
+            continue;
+        }
+        int side = MAX([thumb int32:@"w"], [thumb int32:@"h"]);
+        int bestSide = MAX([best int32:@"w"], [best int32:@"h"]);
+        if (best == nil || (side <= maxSide && side > bestSide) || (bestSide > maxSide && side < bestSide)) {
+            best = thumb;
+        }
+    }
+    if (best == nil) {
+        return nil;
+    }
+    if (key != NULL) {
+        *key = [NSString stringWithFormat:@"docthumb_%lld_%@", [document int64:@"id"], [best string:@"type"]];
+    }
+    return [KXTLObject objectWithPredicate:@"inputDocumentFileLocation" fields:@{
+        @"id": document[@"id"] ?: @0, @"access_hash": document[@"access_hash"] ?: @0,
+        @"file_reference": document[@"file_reference"] ?: [NSData data], @"thumb_size": [best string:@"type"] ?: @""}];
+}
+
++ (UIImage *)strippedThumbnailOfDocument:(KXTLObject *)document {
+    for (KXTLObject *thumb in [document array:@"thumbs"]) {
+        if ([thumb is:@"photoStrippedSize"]) {
+            return [self imageFromStrippedBytes:thumb[@"bytes"]];
+        }
+    }
+    return nil;
+}
+
+- (NSString *)tempPathForDocument:(KXTLObject *)document {
+    NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"open_%lld", [document int64:@"id"]]];
+    return [directory stringByAppendingPathComponent:[KXFiles fileNameOfDocument:document]];
+}
+
+- (NSString *)readyFileForDocument:(KXTLObject *)document {
+    NSString *path = [self tempPathForDocument:document];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:path]) {
+        return path;
+    }
+    NSString *cached = [self cachedPathForKey:[KXFiles keyForDocument:document]];
+    if (cached == nil) {
+        return nil;
+    }
+    [[NSFileManager defaultManager] createDirectoryAtPath:[path stringByDeletingLastPathComponent] withIntermediateDirectories:true attributes:nil error:nil];
+    // a hard link costs no space; a copy when the system refuses one
+    if (![[NSFileManager defaultManager] linkItemAtPath:cached toPath:path error:nil]) {
+        [[NSFileManager defaultManager] copyItemAtPath:cached toPath:path error:nil];
+    }
+    return [[NSFileManager defaultManager] fileExistsAtPath:path] ? path : nil;
+}
+
+- (void)fileForDocument:(KXTLObject *)document completion:(void (^)(NSString *))completion {
+    NSString *ready = [self readyFileForDocument:document];
+    if (ready != nil) {
+        completion(ready);
+        return;
+    }
+    [self downloadLocation:[KXFiles locationForDocument:document] datacenterId:[document int32:@"dc_id"] key:[KXFiles keyForDocument:document] progress:nil completion:^(NSData *data) {
+        completion(data != nil ? [self readyFileForDocument:document] : nil);
+    }];
+}
+
 @end
