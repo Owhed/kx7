@@ -80,6 +80,23 @@ jobs:
           fi
           ls "$THEOS/sdks"
 
+      - name: Insert the Telegram API keys from secrets
+        working-directory: ios-legacy
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID || secrets.API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH || secrets.API_HASH }}
+        run: |
+          # the same secrets as the main kx7.ipa build; Resources/Config.plist is not in the repository
+          if [ -z "$TG_API_ID" ] || [ -z "$TG_API_HASH" ]; then
+            echo "::error::Add the repository secrets TG_API_ID and TG_API_HASH (or API_ID and API_HASH) (Settings > Secrets and variables > Actions > New repository secret)."
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os, plistlib
+          with open("Resources/Config.plist", "wb") as f:
+              plistlib.dump({"api_id": int(os.environ["TG_API_ID"].strip()), "api_hash": os.environ["TG_API_HASH"].strip()}, f)
+          PY
+
       - name: Build the app
         working-directory: ios-legacy
         run: |
@@ -90,7 +107,10 @@ jobs:
           ls -la "$APP"
 
       - name: Check that the binary runs on iOS 6
-        run: python3 -I ios-legacy/tools/check_macho.py "$APP/kx7"
+        run: |
+          python3 -I ios-legacy/tools/check_macho.py "$APP/kx7"
+          test -f "$APP/scheme.tl" || { echo "::error::scheme.tl is not in the app"; exit 1; }
+          test -f "$APP/Config.plist" || { echo "::error::Config.plist is not in the app"; exit 1; }
 
       - name: Make kx7-ios6.ipa
         run: |
@@ -98,6 +118,7 @@ jobs:
           cp -R "$APP" /tmp/ipa/Payload/
           ldid -S "/tmp/ipa/Payload/kx7.app/kx7"
           (cd /tmp/ipa && zip -qry "$GITHUB_WORKSPACE/out/kx7-ios6.ipa" Payload)
+          rm -f "$GITHUB_WORKSPACE/ios-legacy/Resources/Config.plist"
           ls -la out
 
       - name: Upload kx7-ios6.ipa

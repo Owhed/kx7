@@ -18,7 +18,7 @@ IOS6_FRAMEWORKS = {
     "MapKit", "MessageUI", "OpenGLES", "Accelerate",
 }
 IOS6_LIBS = {"libSystem.B.dylib", "libobjc.A.dylib", "libz.1.dylib", "libsqlite3.dylib", "libc++.1.dylib",
-             "libc++abi.dylib", "libiconv.2.dylib", "libxml2.2.dylib", "libstdc++.6.dylib"}
+             "libc++abi.dylib", "libgcc_s.1.dylib", "libiconv.2.dylib", "libxml2.2.dylib", "libstdc++.6.dylib"}
 
 
 def fail(message):

@@ -1,3 +1,5 @@
 .theos/
 packages/
 obj/
+# written by CI from the repository secrets
+Resources/Config.plist
