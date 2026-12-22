@@ -10,7 +10,7 @@ include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = kx7
 kx7_FILES = $(shell find Sources MtProtoKit/Sources MtProtoKit/Crypto -name '*.m') $(wildcard ThirdParty/libtommath/*.c)
-kx7_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore Security SystemConfiguration CFNetwork MobileCoreServices ImageIO AudioToolbox MediaPlayer
+kx7_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore Security SystemConfiguration CFNetwork MobileCoreServices ImageIO AudioToolbox MediaPlayer AVFoundation CoreMedia
 kx7_LIBRARIES = z sqlite3 gcc_s.1
 # The theos/sdks stubs of libobjc have no struct-return message sends for armv7, though iOS 6's libobjc has them:
 # leave them for dyld to find at launch.

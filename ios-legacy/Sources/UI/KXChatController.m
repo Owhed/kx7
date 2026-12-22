@@ -10,11 +10,14 @@
 #import "KXAccount.h"
 #import "KXMediaViewer.h"
 #import "KXProfileController.h"
+#import "KXRoundRecorder.h"
+#import <AVFoundation/AVFoundation.h>
 
 typedef NS_ENUM(NSInteger, KXItemKind) {
     KXItemKindText,
     KXItemKindPhoto,
     KXItemKindVideo,
+    KXItemKindRound,
     KXItemKindDocument,
     KXItemKindSticker,
     KXItemKindService,
@@ -91,6 +94,7 @@ static UIColor *KXColorForName(NSString *name) {
 @property (nonatomic, strong) UIImageView *stateView;
 @property (nonatomic, strong) UILabel *serviceLabel;
 @property (nonatomic, strong) UIImageView *serviceBackground;
+@property (nonatomic, strong) CALayer *roundLayer; // the playing round video
 @end
 
 @implementation KXMessageCell
@@ -180,10 +184,14 @@ static UIColor *KXColorForName(NSString *name) {
     _replyNameLabel.textColor = _replyBar.backgroundColor;
     _replyNameLabel.text = item.replyName;
     _replyTextLabel.text = item.replyText;
-    bool media = item.kind == KXItemKindPhoto || item.kind == KXItemKindVideo || sticker;
+    bool round = item.kind == KXItemKindRound;
+    bool media = item.kind == KXItemKindPhoto || item.kind == KXItemKindVideo || round || sticker;
+    _bubbleView.hidden = service || sticker || round;
     _mediaView.hidden = !media;
-    _mediaView.layer.cornerRadius = sticker ? 0 : 10;
-    _playView.hidden = item.kind != KXItemKindVideo;
+    _mediaView.layer.cornerRadius = sticker ? 0 : (round ? item.mediaFrame.size.width / 2 : 10);
+    _playView.hidden = item.kind != KXItemKindVideo && !round;
+    [self.roundLayer removeFromSuperlayer];
+    self.roundLayer = nil;
     bool document = item.kind == KXItemKindDocument;
     _documentIcon.hidden = !document;
     _documentIcon.backgroundColor = item.outgoing ? [KXTheme outgoingSecondaryColor] : [KXTheme accentColor];
@@ -219,7 +227,7 @@ static UIColor *KXColorForName(NSString *name) {
 - (void)loadMedia {
     KXChatItem *item = _item;
     [_spinner stopAnimating];
-    if (item.kind == KXItemKindPhoto || item.kind == KXItemKindVideo) {
+    if (item.kind == KXItemKindPhoto || item.kind == KXItemKindVideo || item.kind == KXItemKindRound) {
         KXFiles *files = [KXFiles shared];
         KXTLObject *photo = item.photo;
         KXTLObject *size = item.kind == KXItemKindPhoto ? [KXFiles bestSizeOfPhoto:photo maxSide:800] : nil;
@@ -230,7 +238,7 @@ static UIColor *KXColorForName(NSString *name) {
             key = [KXFiles keyForPhoto:photo size:size];
             location = [KXFiles locationForPhoto:photo size:size];
             dc = [photo int32:@"dc_id"];
-        } else if (item.kind == KXItemKindVideo) {
+        } else if (item.kind == KXItemKindVideo || item.kind == KXItemKindRound) {
             KXTLObject *thumb = [KXFiles bestSizeOfPhoto:item.document maxSide:400];
             for (KXTLObject *candidate in [item.document array:@"thumbs"]) {
                 if ([candidate is:@"photoSize"] || [candidate is:@"photoSizeProgressive"]) {
@@ -312,6 +320,7 @@ static UIColor *KXColorForName(NSString *name) {
         _spinner.center = _playView.center;
     }
     _textView.frame = item.textFrame;
+    self.roundLayer.frame = _mediaView.bounds;
     CGRect time = item.timeFrame;
     if (item.outgoing) {
         CGFloat stateWidth = 17;
@@ -470,6 +479,9 @@ static UIColor *KXColorForName(NSString *name) {
     NSString *_typingName;
     bool _canWrite;
     NSURL *_sheetURL;
+    AVPlayer *_roundPlayer;
+    AVPlayerLayer *_roundLayer;
+    int32_t _roundMessageId;
 }
 
 
@@ -574,6 +586,7 @@ static UIColor *KXColorForName(NSString *name) {
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self stopRound];
     if ([[KXAccount shared].visiblePeer isEqualToString:_peer]) {
         [KXAccount shared].visiblePeer = nil;
     }
@@ -820,8 +833,8 @@ static UIColor *KXColorForName(NSString *name) {
                 item.kind = KXItemKindVideo;
                 item.mediaSize = CGSizeMake(MAX(1, [attribute int32:@"w"]), MAX(1, [attribute int32:@"h"]));
             } else if ([attribute is:@"documentAttributeVideo"]) {
-                item.documentTitle = @"Видеосообщение";
-                item.documentSubtitle = KXDurationString((int)[attribute[@"duration"] doubleValue]);
+                item.kind = KXItemKindRound;
+                item.mediaSize = CGSizeMake(200, 200);
             } else if ([attribute is:@"documentAttributeAudio"]) {
                 if ([attribute flag:@"voice"]) {
                     item.documentTitle = @"Голосовое сообщение";
@@ -854,6 +867,20 @@ static UIColor *KXColorForName(NSString *name) {
         size = CGSizeMake(ceilf((float)size.width), ceilf((float)size.height));
         item.textFrame = CGRectMake(floorf((float)(width - size.width) / 2), 8, size.width, size.height);
         item.height = size.height + 16;
+        return;
+    }
+    if (item.kind == KXItemKindRound) {
+        CGFloat side = 200;
+        CGFloat x = item.outgoing ? width - 10 - side : 12;
+        CGFloat timeWidth = [item.time sizeWithFont:KXSmallFont()].width + (item.outgoing ? 19 : 0);
+        item.bubbleFrame = CGRectMake(x, 0, side, side);
+        item.mediaFrame = CGRectMake(x, 2, side, side);
+        item.nameFrame = CGRectZero;
+        item.forwardFrame = CGRectZero;
+        item.replyFrame = CGRectZero;
+        item.textFrame = CGRectZero;
+        item.timeFrame = CGRectMake(item.outgoing ? x + side - timeWidth : x + side - timeWidth, side + 5, timeWidth, 15);
+        item.height = side + 26;
         return;
     }
     CGFloat maxBubble = floorf((float)width * 0.78f);
@@ -987,6 +1014,12 @@ static UIColor *KXColorForName(NSString *name) {
     KXChatItem *item = _items[indexPath.row];
     [self layoutItem:item width:tableView.bounds.size.width];
     cell.item = item;
+    if (_roundLayer != nil && item.kind == KXItemKindRound && [item.message int32:@"id"] == _roundMessageId) {
+        [cell.mediaView.layer addSublayer:_roundLayer];
+        cell.roundLayer = _roundLayer;
+        cell.playView.hidden = true;
+        [cell setNeedsLayout];
+    }
     return cell;
 }
 
@@ -1087,6 +1120,8 @@ static UIColor *KXColorForName(NSString *name) {
     CGPoint inCell = CGPointMake(point.x, point.y - cellFrame.origin.y);
     if ([[KXAccount shared] isFailedMessage:item.message] && CGRectContainsPoint(item.bubbleFrame, inCell)) {
         [self showActionsForItem:item];
+    } else if (item.kind == KXItemKindRound && CGRectContainsPoint(item.mediaFrame, inCell)) {
+        [self toggleRound:item];
     } else if (item.kind == KXItemKindPhoto && CGRectContainsPoint(item.mediaFrame, inCell)) {
         KXMessageCell *cell = (KXMessageCell *)[_tableView cellForRowAtIndexPath:indexPath];
         [KXMediaViewer showPhoto:item.photo thumbnail:cell.mediaView.image from:self];
@@ -1101,6 +1136,78 @@ static UIColor *KXColorForName(NSString *name) {
     } else {
         [self openLinkInItem:item];
     }
+}
+
+// --- round videos: play in place, in the circle
+
+- (KXMessageCell *)visibleCellForMessageId:(int32_t)messageId {
+    for (KXMessageCell *cell in _tableView.visibleCells) {
+        if ([cell isKindOfClass:[KXMessageCell class]] && [cell.item.message int32:@"id"] == messageId) {
+            return cell;
+        }
+    }
+    return nil;
+}
+
+- (void)stopRound {
+    if (_roundPlayer == nil) {
+        return;
+    }
+    [[NSNotificationCenter defaultCenter] removeObserver:self name:AVPlayerItemDidPlayToEndTimeNotification object:_roundPlayer.currentItem];
+    [_roundPlayer pause];
+    [_roundLayer removeFromSuperlayer];
+    KXMessageCell *cell = [self visibleCellForMessageId:_roundMessageId];
+    cell.roundLayer = nil;
+    cell.playView.hidden = false;
+    _roundPlayer = nil;
+    _roundLayer = nil;
+    _roundMessageId = 0;
+}
+
+- (void)toggleRound:(KXChatItem *)item {
+    int32_t messageId = [item.message int32:@"id"];
+    if (_roundMessageId == messageId && _roundPlayer != nil) {
+        [self stopRound];
+        return;
+    }
+    [self stopRound];
+    _roundMessageId = messageId;
+    KXMessageCell *cell = [self visibleCellForMessageId:messageId];
+    [cell.spinner startAnimating];
+    cell.playView.hidden = true;
+    [[KXFiles shared] fileForDocument:item.document completion:^(NSString *path) {
+        KXMessageCell *current = [self visibleCellForMessageId:messageId];
+        [current.spinner stopAnimating];
+        if (self->_roundMessageId != messageId) {
+            return;
+        }
+        if (path == nil) {
+            current.playView.hidden = false;
+            self->_roundMessageId = 0;
+            return;
+        }
+        AVPlayerItem *playerItem = [AVPlayerItem playerItemWithURL:[NSURL fileURLWithPath:path]];
+        self->_roundPlayer = [AVPlayer playerWithPlayerItem:playerItem];
+        self->_roundLayer = [AVPlayerLayer playerLayerWithPlayer:self->_roundPlayer];
+        self->_roundLayer.videoGravity = AVLayerVideoGravityResizeAspectFill;
+        if (current != nil) {
+            self->_roundLayer.frame = current.mediaView.bounds;
+            [current.mediaView.layer addSublayer:self->_roundLayer];
+            current.roundLayer = self->_roundLayer;
+        }
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(roundFinished:) name:AVPlayerItemDidPlayToEndTimeNotification object:playerItem];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(roundFailed:) name:AVPlayerItemFailedToPlayToEndTimeNotification object:playerItem];
+        [self->_roundPlayer play];
+    }];
+}
+
+- (void)roundFinished:(NSNotification *)__unused notification {
+    [self stopRound];
+}
+
+- (void)roundFailed:(NSNotification *)__unused notification {
+    [self stopRound];
+    [KXTheme showAlertWithTitle:nil message:@"Это видео не воспроизводится на этом устройстве."];
 }
 
 - (void)openLinkInItem:(KXChatItem *)item {
@@ -1254,6 +1361,9 @@ static UIColor *KXColorForName(NSString *name) {
         [sheet addButtonWithTitle:@"Камера"];
     }
     [sheet addButtonWithTitle:@"Фото из галереи"];
+    if ([KXRoundRecorderController isAvailable]) {
+        [sheet addButtonWithTitle:@"Видеосообщение"];
+    }
     sheet.cancelButtonIndex = [sheet addButtonWithTitle:@"Отмена"];
     [sheet showInView:self.view];
 }
@@ -1263,6 +1373,10 @@ static UIColor *KXColorForName(NSString *name) {
         return;
     }
     NSString *title = [actionSheet buttonTitleAtIndex:buttonIndex];
+    if ([title isEqualToString:@"Видеосообщение"]) {
+        [self presentViewController:[[KXRoundRecorderController alloc] initWithPeer:_peer] animated:true completion:nil];
+        return;
+    }
     UIImagePickerController *picker = [[UIImagePickerController alloc] init];
     picker.sourceType = [title isEqualToString:@"Камера"] ? UIImagePickerControllerSourceTypeCamera : UIImagePickerControllerSourceTypePhotoLibrary;
     picker.mediaTypes = @[@"public.image"]; // kUTTypeImage: Theos' vendor MobileCoreServices headers shadow the SDK's

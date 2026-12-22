@@ -32,7 +32,10 @@ static int64_t KXRandomId(void) {
 @property (nonatomic) int64_t randomId;
 @property (nonatomic, strong) NSString *method;
 @property (nonatomic, strong) NSDictionary *args;       // nil for media: the upload has to run again
-@property (nonatomic, strong) NSData *photoData;
+@property (nonatomic, strong) NSData *photoData;           // the file to upload (a photo or a document)
+@property (nonatomic, strong) NSString *uploadName;
+@property (nonatomic, strong) NSString *uploadMime;        // nil: a photo
+@property (nonatomic, strong) NSArray *uploadAttributes;
 @property (nonatomic) bool failed;
 @end
 
@@ -760,11 +763,42 @@ static int64_t KXRandomId(void) {
     [self performOutgoing:outgoing];
 }
 
+- (void)sendRoundVideoData:(NSData *)mp4Data thumbnail:(NSData *)jpegThumbnail duration:(int)duration side:(int)side toPeer:(NSString *)peer {
+    KXTLObject *inputPeer = [KXPeers inputPeerForPeer:peer];
+    if (inputPeer == nil || mp4Data == nil) {
+        return;
+    }
+    KXOutgoing *outgoing = [[KXOutgoing alloc] init];
+    outgoing.peer = peer;
+    outgoing.localId = _nextLocalId--;
+    outgoing.randomId = KXRandomId();
+    outgoing.method = @"messages.sendMedia";
+    outgoing.photoData = mp4Data;
+    outgoing.uploadName = @"video.mp4";
+    outgoing.uploadMime = @"video/mp4";
+    KXTLObject *attribute = [KXTLObject objectWithPredicate:@"documentAttributeVideo" fields:@{@"round_message": @YES, @"supports_streaming": @YES, @"duration": @((double)duration), @"w": @(side), @"h": @(side)}];
+    outgoing.uploadAttributes = @[attribute];
+    _outgoingByLocalId[@(outgoing.localId)] = outgoing;
+    _outgoingByRandomId[@(outgoing.randomId)] = outgoing;
+    // the local copy plays from the cache: the file under the document's key, the cover under its thumb key
+    KXTLObject *thumb = [KXTLObject objectWithPredicate:@"photoSize" fields:@{@"type": @"local", @"w": @(side), @"h": @(side), @"size": @(jpegThumbnail.length)}];
+    KXTLObject *document = [KXTLObject objectWithPredicate:@"document" fields:@{
+        @"id": @(outgoing.randomId), @"access_hash": @0, @"file_reference": [NSData data], @"date": @0, @"mime_type": @"video/mp4",
+        @"size": @(mp4Data.length), @"thumbs": jpegThumbnail != nil ? @[thumb] : @[], @"dc_id": @0, @"attributes": @[attribute]}];
+    [[KXFiles shared] storeData:mp4Data forKey:[KXFiles keyForDocument:document]];
+    if (jpegThumbnail != nil) {
+        [[KXFiles shared] storeData:jpegThumbnail forKey:[NSString stringWithFormat:@"docthumb_%lld_local", outgoing.randomId]];
+    }
+    KXTLObject *media = [KXTLObject objectWithPredicate:@"messageMediaDocument" fields:@{@"document": document}];
+    [self putLocalMessage:[self localMessageWithId:outgoing.localId peer:peer text:@"" media:media replyTo:0] peer:peer];
+    [self performOutgoing:outgoing];
+}
+
 - (void)performOutgoing:(KXOutgoing *)outgoing {
     outgoing.failed = false;
     [[NSNotificationCenter defaultCenter] postNotificationName:KXOutgoingStateChangedNotification object:self userInfo:@{@"peer": outgoing.peer}];
     if (outgoing.photoData != nil && outgoing.args == nil) {
-        [[KXFiles shared] uploadData:outgoing.photoData name:@"photo.jpg" completion:^(KXTLObject *inputFile) {
+        [[KXFiles shared] uploadData:outgoing.photoData name:outgoing.uploadName ?: @"photo.jpg" completion:^(KXTLObject *inputFile) {
             if (inputFile == nil) {
                 [self outgoingFailed:outgoing];
                 return;
@@ -774,9 +808,12 @@ static int64_t KXRandomId(void) {
                 [self outgoingFailed:outgoing];
                 return;
             }
+            KXTLObject *media = outgoing.uploadMime == nil
+                ? [KXTLObject objectWithPredicate:@"inputMediaUploadedPhoto" fields:@{@"file": inputFile}]
+                : [KXTLObject objectWithPredicate:@"inputMediaUploadedDocument" fields:@{@"file": inputFile, @"mime_type": outgoing.uploadMime, @"attributes": outgoing.uploadAttributes ?: @[]}];
             outgoing.args = @{
                 @"peer": inputPeer,
-                @"media": [KXTLObject objectWithPredicate:@"inputMediaUploadedPhoto" fields:@{@"file": inputFile}],
+                @"media": media,
                 @"message": @"",
                 @"random_id": @(outgoing.randomId)
             };

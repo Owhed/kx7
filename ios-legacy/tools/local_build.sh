@@ -27,6 +27,6 @@ done
 for p in "${pids[@]}"; do wait "$p" || exit 1; done
 "$TOOLCHAIN/clang" $COMMON "${objs[@]}" -o "$OUT/kx7" \
   -framework UIKit -framework Foundation -framework CoreGraphics -framework QuartzCore -framework Security \
-  -framework SystemConfiguration -framework CFNetwork -framework MobileCoreServices -framework ImageIO -framework AudioToolbox -framework MediaPlayer \
+  -framework SystemConfiguration -framework CFNetwork -framework MobileCoreServices -framework ImageIO -framework AudioToolbox -framework MediaPlayer -framework AVFoundation -framework CoreMedia \
   -lz -lsqlite3 -lgcc_s.1 -Wl,-U,_objc_msgSend_stret -Wl,-U,_objc_msgSendSuper_stret -Wl,-U,_objc_msgSendSuper2_stret 2>&1 | grep -v "built for iOS Simulator\|is deprecated" || true
 python3 -I tools/check_macho.py "$OUT/kx7"
