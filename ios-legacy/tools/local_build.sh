@@ -7,10 +7,10 @@ TOOLCHAIN=${TOOLCHAIN:-/opt/kx/toolchain/linux/iphone/bin}
 SDK=${SDK:-/opt/kx/sdks/iPhoneOS10.3.sdk}
 OUT=${OUT:-/tmp/kx7-local}
 mkdir -p "$OUT/obj"
-INCLUDES="-include MtProtoKit/Sources/KXLegacyCompat.h -IMtProtoKit/PublicHeaders -IMtProtoKit/Sources -IMtProtoKit/Crypto -IThirdParty/libtommath $(find Sources -type d | sed 's/^/-I/')"
+INCLUDES="-include MtProtoKit/Sources/KXLegacyCompat.h -IMtProtoKit/PublicHeaders -IMtProtoKit/Sources -IMtProtoKit/Crypto -IThirdParty/libtommath -IThirdParty/libwebp $(find Sources -type d | sed 's/^/-I/')"
 COMMON="-target armv7-apple-ios6.0 -isysroot $SDK -Os -fno-modules"
 WARN="-Wall -Werror -Wunguarded-availability -Werror=unguarded-availability -Wno-deprecated-declarations"
-FILES="$(find Sources MtProtoKit/Sources MtProtoKit/Crypto -name '*.m') $(ls ThirdParty/libtommath/*.c)"
+FILES="$(find Sources MtProtoKit/Sources MtProtoKit/Crypto -name '*.m') $(ls ThirdParty/libtommath/*.c) $(find ThirdParty/libwebp -name '*.c')"
 pids=(); objs=()
 for f in $FILES; do
   o="$OUT/obj/$(echo "$f" | tr '/' '_').o"

@@ -7,6 +7,7 @@
 #import "KXNetwork.h"
 #import "KXStore.h"
 #import "KXPeers.h"
+#include "src/webp/decode.h"
 
 static const int32_t KXPartSize = 128 * 1024;
 
@@ -35,7 +36,55 @@ static NSString *KXHash(NSString *key) {
     return result;
 }
 
+static void KXFreeWebPPixels(void *info, const void *data, size_t size) {
+    (void)info;
+    (void)size;
+    WebPFree((void *)data);
+}
+
+// iOS 6 cannot read WebP (stickers): libwebp
+UIImage *KXImageFromWebP(NSData *data) {
+    int width = 0, height = 0;
+    if (data.length < 12 || !WebPGetInfo(data.bytes, data.length, &width, &height) || width <= 0 || height <= 0) {
+        return nil;
+    }
+    uint8_t *pixels = WebPDecodeRGBA(data.bytes, data.length, &width, &height);
+    if (pixels == NULL) {
+        return nil;
+    }
+    CGDataProviderRef provider = CGDataProviderCreateWithData(NULL, pixels, (size_t)width * height * 4, KXFreeWebPPixels);
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGImageRef cgImage = CGImageCreate(width, height, 8, 32, width * 4, space, kCGBitmapByteOrderDefault | kCGImageAlphaLast, provider, NULL, false, kCGRenderingIntentDefault);
+    CGColorSpaceRelease(space);
+    CGDataProviderRelease(provider);
+    if (cgImage == NULL) {
+        return nil;
+    }
+    // drawn once into a premultiplied bitmap: what Core Animation shows fastest
+    CGContextRef context = CGBitmapContextCreate(NULL, width, height, 8, 0, CGImageGetColorSpace(cgImage), kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+    UIImage *result;
+    if (context != NULL) {
+        CGContextDrawImage(context, CGRectMake(0, 0, width, height), cgImage);
+        CGImageRef drawn = CGBitmapContextCreateImage(context);
+        CGContextRelease(context);
+        result = [UIImage imageWithCGImage:drawn];
+        CGImageRelease(drawn);
+    } else {
+        result = [UIImage imageWithCGImage:cgImage];
+    }
+    CGImageRelease(cgImage);
+    return result;
+}
+
+static bool KXIsWebP(NSData *data) {
+    const uint8_t *b = data.bytes;
+    return data.length > 12 && memcmp(b, "RIFF", 4) == 0 && memcmp(b + 8, "WEBP", 4) == 0;
+}
+
 static UIImage *KXDecodedImage(NSData *data) {
+    if (KXIsWebP(data)) {
+        return KXImageFromWebP(data);
+    }
     UIImage *image = [UIImage imageWithData:data];
     if (image == nil) {
         return nil;

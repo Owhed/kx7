@@ -2,6 +2,8 @@
 
 @class KXTLObject;
 
+UIImage *KXImageFromWebP(NSData *data);
+
 // Downloads (upload.getFile in 128 KB parts, from the file's datacenter), uploads, the disk cache in
 // Library/Caches/kx7 and decoded pictures in memory. Completions run on the main thread.
 @interface KXFiles : NSObject

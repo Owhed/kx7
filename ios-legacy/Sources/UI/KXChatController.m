@@ -7,6 +7,7 @@
 #import "KXStore.h"
 #import "KXPeers.h"
 #import "KXFiles.h"
+#import "KXLottie.h"
 #import "KXAccount.h"
 #import "KXMediaViewer.h"
 #import "KXProfileController.h"
@@ -95,6 +96,7 @@ static UIColor *KXColorForName(NSString *name) {
 @property (nonatomic, strong) UILabel *serviceLabel;
 @property (nonatomic, strong) UIImageView *serviceBackground;
 @property (nonatomic, strong) CALayer *roundLayer; // the playing round video
+@property (nonatomic, strong) KXLottieView *lottieView; // animated sticker
 @end
 
 @implementation KXMessageCell
@@ -132,6 +134,10 @@ static UIColor *KXColorForName(NSString *name) {
         _mediaView.clipsToBounds = true;
         _mediaView.layer.cornerRadius = 10;
         [self.contentView addSubview:_mediaView];
+        _lottieView = [[KXLottieView alloc] init];
+        _lottieView.hidden = true;
+        _lottieView.userInteractionEnabled = false;
+        [self.contentView addSubview:_lottieView];
         _playView = [[UIImageView alloc] initWithImage:[KXMediaViewer playIcon]];
         [self.contentView addSubview:_playView];
         _documentIcon = [[UIView alloc] init];
@@ -200,9 +206,14 @@ static UIColor *KXColorForName(NSString *name) {
     _documentTitleLabel.text = item.documentTitle;
     _documentSubtitleLabel.text = item.documentSubtitle;
     _documentSubtitleLabel.textColor = secondary;
-    _textView.hidden = item.text.length == 0;
+    _textView.hidden = item.text.length == 0 || sticker;
     _textView.text = item.text;
-    _textView.font = sticker ? [UIFont systemFontOfSize:64] : KXTextFont();
+    _textView.font = KXTextFont();
+    _mediaView.contentMode = sticker ? UIViewContentModeScaleAspectFit : UIViewContentModeScaleAspectFill;
+    _mediaView.clipsToBounds = !sticker;
+    [_lottieView stop];
+    _lottieView.animation = nil;
+    _lottieView.hidden = true;
     _timeLabel.hidden = false;
     _timeLabel.text = item.time;
     _timeLabel.textColor = secondary;
@@ -283,12 +294,100 @@ static UIColor *KXColorForName(NSString *name) {
                 }
             }];
         }
+    } else if (item.kind == KXItemKindSticker) {
+        [self loadSticker];
     } else if (item.kind == KXItemKindDocument) {
         if ([[KXFiles shared] isDownloadingKey:[KXFiles keyForDocument:item.document]]) {
             [_spinner startAnimating];
         }
     } else {
         _mediaView.image = nil;
+    }
+}
+
+// Stickers: WebP pictures (libwebp), .tgs animations (KXLottie), video stickers (webm: iOS 6 has no VP9) as their picture
+static NSCache *KXStickerCache(void) {
+    static NSCache *cache;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        cache = [[NSCache alloc] init];
+        cache.countLimit = 40;
+    });
+    return cache;
+}
+
+- (void)loadSticker {
+    KXChatItem *item = _item;
+    KXTLObject *document = item.document;
+    NSString *mime = [document string:@"mime_type"];
+    NSString *docKey = [KXFiles keyForDocument:document];
+    bool animated = [mime isEqualToString:@"application/x-tgsticker"];
+    bool picture = [mime isEqualToString:@"image/webp"] || [mime isEqualToString:@"image/png"];
+    _mediaView.backgroundColor = [UIColor clearColor];
+    id cached = docKey != nil ? [KXStickerCache() objectForKey:docKey] : nil;
+    if (cached != nil) {
+        [self showSticker:cached];
+        return;
+    }
+    // the small picture first (or the only one for video stickers)
+    NSString *thumbKey = nil;
+    KXTLObject *thumbLocation = [KXFiles thumbnailLocationOfDocument:document key:&thumbKey maxSide:320];
+    UIImage *thumb = thumbKey != nil ? [[KXFiles shared] memoryImageForKey:thumbKey] : nil;
+    _mediaView.image = thumb ?: [KXFiles strippedThumbnailOfDocument:document];
+    __weak KXMessageCell *weakSelf = self;
+    if (thumb == nil && thumbLocation != nil && !picture) {
+        [[KXFiles shared] imageForKey:thumbKey location:thumbLocation datacenterId:[document int32:@"dc_id"] completion:^(UIImage *image) {
+            KXMessageCell *cell = weakSelf;
+            if (cell != nil && cell.item == item && image != nil && cell.lottieView.animation == nil) {
+                cell.mediaView.image = image;
+            }
+        }];
+    }
+    if (!animated && !picture) {
+        return;
+    }
+    [[KXFiles shared] fileForDocument:document completion:^(NSString *path) {
+        if (path == nil) {
+            return;
+        }
+        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+            NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+            id result = nil;
+            if (data != nil) {
+                result = animated ? [KXLottieAnimation animationWithTGSData:data] : (KXImageFromWebP(data) ?: [UIImage imageWithData:data]);
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (result == nil) {
+                    return;
+                }
+                [KXStickerCache() setObject:result forKey:docKey];
+                KXMessageCell *cell = weakSelf;
+                if (cell != nil && cell.item == item) {
+                    [cell showSticker:result];
+                }
+            });
+        });
+    }];
+}
+
+- (void)showSticker:(id)sticker {
+    if ([sticker isKindOfClass:[KXLottieAnimation class]]) {
+        _lottieView.hidden = false;
+        _lottieView.loops = true;
+        _lottieView.animation = sticker;
+        [_lottieView play];
+        _mediaView.image = nil;
+    } else {
+        _mediaView.image = sticker;
+    }
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    if (self.window == nil) {
+        [_lottieView stop]; // only stickers on screen use the CPU
+    } else if (_lottieView.animation != nil) {
+        [_lottieView play];
     }
 }
 
@@ -320,6 +419,7 @@ static UIColor *KXColorForName(NSString *name) {
         _spinner.center = _playView.center;
     }
     _textView.frame = item.textFrame;
+    _lottieView.frame = _mediaView.frame;
     self.roundLayer.frame = _mediaView.bounds;
     CGRect time = item.timeFrame;
     if (item.outgoing) {
@@ -828,6 +928,12 @@ static UIColor *KXColorForName(NSString *name) {
                 item.kind = KXItemKindSticker;
                 NSString *alt = [attribute string:@"alt"];
                 item.text = alt.length > 0 ? alt : @"🙂";
+                item.mediaSize = CGSizeMake(512, 512);
+                for (KXTLObject *size in [document array:@"attributes"]) {
+                    if (([size is:@"documentAttributeImageSize"] || [size is:@"documentAttributeVideo"]) && [size int32:@"w"] > 0 && [size int32:@"h"] > 0) {
+                        item.mediaSize = CGSizeMake([size int32:@"w"], [size int32:@"h"]);
+                    }
+                }
                 break;
             } else if ([attribute is:@"documentAttributeVideo"] && ![attribute flag:@"round_message"]) {
                 item.kind = KXItemKindVideo;
@@ -911,9 +1017,22 @@ static UIColor *KXColorForName(NSString *name) {
         mediaSize = CGSizeMake(MIN(inner, 52 + titleWidth), 44);
         contentWidth = MAX(contentWidth, mediaSize.width);
     } else if (item.kind == KXItemKindSticker) {
-        mediaSize = CGSizeZero;
+        CGFloat side = 150;
+        CGFloat scale = MIN(side / MAX(1, item.mediaSize.width), side / MAX(1, item.mediaSize.height));
+        mediaSize = CGSizeMake(floorf((float)(item.mediaSize.width * scale)), floorf((float)(item.mediaSize.height * scale)));
+        CGFloat timeW = [item.time sizeWithFont:KXSmallFont()].width + (item.outgoing ? 19 : 0);
+        CGFloat x = item.outgoing ? width - 10 - mediaSize.width : 12;
+        item.mediaFrame = CGRectMake(x, 2, mediaSize.width, mediaSize.height);
+        item.textFrame = CGRectZero;
+        item.timeFrame = CGRectMake(item.outgoing ? width - 12 - timeW : x + mediaSize.width - timeW, mediaSize.height + 2, timeW, 15);
+        item.bubbleFrame = CGRectZero;
+        item.nameFrame = CGRectZero;
+        item.forwardFrame = CGRectZero;
+        item.replyFrame = CGRectZero;
+        item.height = mediaSize.height + 22;
+        return;
     }
-    UIFont *textFont = item.kind == KXItemKindSticker ? [UIFont systemFontOfSize:64] : KXTextFont();
+    UIFont *textFont = KXTextFont();
     if (item.text.length > 0) {
         textSize = [item.text sizeWithFont:textFont constrainedToSize:CGSizeMake(inner, 100000) lineBreakMode:NSLineBreakByWordWrapping];
         textSize = CGSizeMake(ceilf((float)textSize.width), ceilf((float)textSize.height));

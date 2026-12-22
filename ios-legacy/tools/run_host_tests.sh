@@ -16,3 +16,8 @@ $HOSTCC $HOSTFLAGS $MTP -ISources/TL $CRYPTO Tests/SRPTests.m Tests/host_compat.
   MtProtoKit/Crypto/KXTomEncryptionProvider.m MtProtoKit/Sources/MTEncryption.m MtProtoKit/Sources/MTAes.m MtProtoKit/Sources/MTBuffer.m MtProtoKit/Sources/MTBufferReader.m \
   MtProtoKit/Sources/MTGzip.m MtProtoKit/Sources/MTLogging.m ThirdParty/libtommath/*.c -o "$OUT/srp"
 python3 -I tools/srp_check.py "$OUT/srp" "$OUT"
+# the Lottie player (animated stickers): Core Graphics on cairo; renders every .tgs of the main app, PNGs in $OUT/lottie-frames
+mkdir -p "$OUT/lottie-frames"
+$HOSTCC $HOSTFLAGS -DKX_LOTTIE_HOST -ITests/host_include -IMtProtoKit/PublicHeaders -ISources/Media \
+  Tests/LottieTests.m Sources/Media/KXLottie.m MtProtoKit/Sources/MTGzip.m MtProtoKit/Sources/MTLogging.m -lcairo -lm -o "$OUT/lottie"
+find ../ios -name '*.tgs' -print0 | xargs -0 "$OUT/lottie" "$OUT/lottie-frames" | tail -1
