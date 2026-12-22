@@ -68,6 +68,11 @@ kx7); своего сервера у kx7 нет. Косметика профил
 Идеи, сообщения об ошибках и pull request'ы — в [Issues](https://github.com/Owhed/kx7/issues). Если kx7 вам нравится,
 поставьте звезду: так его легче найти другим.
 
+## Авторы
+
+- [Owhed](https://github.com/Owhed) ([@owhed](https://t.me/owhed) в Telegram): создатель kx7.
+- [y0kx7](https://github.com/y0kx7) ([@y0kx7](https://t.me/y0kx7) в Telegram): создатель идеи kx7.
+
 ## Лицензия
 
 kx7 — неофициальный клиент на открытом коде Telegram
