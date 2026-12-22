@@ -15,6 +15,8 @@ kx7_LIBRARIES = z sqlite3 gcc_s.1
 # The theos/sdks stubs of libobjc have no struct-return message sends for armv7, though iOS 6's libobjc has them:
 # leave them for dyld to find at launch.
 kx7_LDFLAGS = -Wl,-U,_objc_msgSend_stret -Wl,-U,_objc_msgSendSuper_stret -Wl,-U,_objc_msgSendSuper2_stret
+# Theos adds -fmodules otherwise, and its vendor headers then shadow SDK frameworks
+kx7_USE_MODULES = 0
 kx7_CFLAGS = -fobjc-arc -Wall -Werror -Wunguarded-availability -Werror=unguarded-availability -Wno-deprecated-declarations -fno-modules \
 	-include MtProtoKit/Sources/KXLegacyCompat.h -IMtProtoKit/PublicHeaders -IMtProtoKit/Sources -IMtProtoKit/Crypto -IThirdParty/libtommath \
 	$(addprefix -I,$(shell find Sources -type d))

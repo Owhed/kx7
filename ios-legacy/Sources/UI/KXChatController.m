@@ -1,7 +1,6 @@
 #import "KXChatController.h"
 
 #import <MtProtoKit/MTRpcError.h>
-#import <MobileCoreServices/MobileCoreServices.h>
 #import "KXTheme.h"
 #import "KXTL.h"
 #import "KXNetwork.h"
@@ -1266,7 +1265,7 @@ static UIColor *KXColorForName(NSString *name) {
     NSString *title = [actionSheet buttonTitleAtIndex:buttonIndex];
     UIImagePickerController *picker = [[UIImagePickerController alloc] init];
     picker.sourceType = [title isEqualToString:@"Камера"] ? UIImagePickerControllerSourceTypeCamera : UIImagePickerControllerSourceTypePhotoLibrary;
-    picker.mediaTypes = @[(NSString *)kUTTypeImage];
+    picker.mediaTypes = @[@"public.image"]; // kUTTypeImage: Theos' vendor MobileCoreServices headers shadow the SDK's
     picker.delegate = self;
     [self presentViewController:picker animated:true completion:nil];
 }
