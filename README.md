@@ -68,6 +68,11 @@ How the apps are built: [BUILDING.md](https://github.com/Owhed/kx7/blob/main/BUI
 Ideas, bug reports and pull requests are welcome in [Issues](https://github.com/Owhed/kx7/issues). If you like kx7, a
 star helps other people find it.
 
+## Authors
+
+- [Owhed](https://github.com/Owhed) ([@owhed](https://t.me/owhed) in Telegram): creator of kx7.
+- [y0kx7](https://github.com/y0kx7) ([@y0kx7](https://t.me/y0kx7) in Telegram): the idea of kx7.
+
 ## License
 
 kx7 is an unofficial client built on Telegram's open source code
