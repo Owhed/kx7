@@ -3327,6 +3327,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawMonoforumAvatar = false;
             drawCommunityAvatar = false;
             avatarImage.setRoundRadius(dp(26));
+            storyParams.kxShaped = false;
             drawUnmute = false;
         } else {
             int oldUnreadCount = unreadCount;
@@ -3771,16 +3772,22 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             drawMonoforumAvatar = !isFolderCell() && chat != null && chat.monoforum;
 
             final int avatarRadius;
+            boolean kxShaped = false;
             if (drawMonoforumAvatar) {
                 avatarRadius = 1;
             } else if (drawCommunityAvatar) {
                 avatarRadius = dp(12);
             } else if (chat != null && chat.forum && currentDialogFolderId == 0 && !useFromUserAsAvatar || !isSavedDialog && user != null && user.self && MessagesController.getInstance(currentAccount).savedViewAsChats) {
                 avatarRadius = dp(16);
+            } else if (currentDialogFolderId == 0 && org.telegram.messenger.musicpro.KxDiscord.shapedAvatar(currentAccount, user != null ? user.id : 0)) {
+                // kx7: the avatar shape chosen in Customization
+                avatarRadius = org.telegram.messenger.musicpro.KxDiscord.shapedAvatarRadius(dp(56));
+                kxShaped = true;
             } else {
                 avatarRadius = dp(28);
             }
 
+            storyParams.kxShaped = kxShaped;
             avatarImage.setRoundRadius(avatarRadius);
         }
         if (!isTopic && (getMeasuredWidth() != 0 || getMeasuredHeight() != 0)) {

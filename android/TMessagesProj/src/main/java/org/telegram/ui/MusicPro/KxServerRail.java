@@ -46,7 +46,12 @@ import java.util.ArrayList;
 @SuppressLint("ViewConstructor")
 public class KxServerRail extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
-    public static final int WIDTH_DP = 72;
+    /** Width of the column in dp: its icons and 12 dp on each side. */
+    public static int widthDp() {
+        return KxDiscord.railIconDp() + 24;
+    }
+
+    private final int iconDp = KxDiscord.railIconDp();
 
     public interface TopInset {
         int get();
@@ -247,7 +252,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         @Override
         public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
             final View view = viewType == 0 ? new HomeCell(parent.getContext()) : viewType == 2 ? new ArchiveCell(parent.getContext()) : new ChatCell(parent.getContext());
-            view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(viewType == 0 ? 68 : 60)));
+            view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(iconDp + (viewType == 0 ? 20 : 12))));
             return new RecyclerView.ViewHolder(view) {
             };
         }
@@ -276,7 +281,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             icon.setScaleType(ImageView.ScaleType.CENTER);
             icon.setImageResource(R.drawable.msg_discussion);
             icon.setColorFilter(0xFFFFFFFF);
-            addView(icon, LayoutHelper.createFrame(48, 48, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
+            addView(icon, LayoutHelper.createFrame(iconDp, iconDp, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
             setOnClickListener(v -> {
                 if (onHome != null) {
                     onHome.run();
@@ -288,7 +293,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         void updateColors() {
             final GradientDrawable bg = new GradientDrawable();
             bg.setColor(0xFF5865F2);
-            bg.setCornerRadius(dp(16));
+            bg.setCornerRadius(dp(iconDp / 3));
             icon.setBackground(bg);
             divider.setColor(Theme.getColor(Theme.key_divider));
             invalidate();
@@ -311,7 +316,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             icon = new ImageView(context);
             icon.setScaleType(ImageView.ScaleType.CENTER);
             icon.setImageResource(R.drawable.msg_archive);
-            addView(icon, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
+            addView(icon, LayoutHelper.createFrame(iconDp, iconDp, Gravity.CENTER));
             setOnClickListener(v -> openArchive());
             setContentDescription(org.telegram.messenger.LocaleController.getString(R.string.ArchivedChats));
             updateColors();
@@ -341,7 +346,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             setWillNotDraw(false);
             imageView = new BackupImageView(context);
             imageView.setRoundRadius(dp(KxDiscord.railRadius()));
-            addView(imageView, LayoutHelper.createFrame(48, 48, Gravity.CENTER));
+            addView(imageView, LayoutHelper.createFrame(iconDp, iconDp, Gravity.CENTER));
 
             badge = new TextView(context);
             badge.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
@@ -354,7 +359,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             badgeBg.setCornerRadius(dp(9));
             badgeBg.setStroke(dp(2), 0xFF111214);
             badge.setBackground(badgeBg);
-            addView(badge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 18, Gravity.CENTER, 18, 18, 0, 0));
+            addView(badge, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 18, Gravity.CENTER, iconDp / 2 - 6, iconDp / 2 - 6, 0, 0));
 
             setOnClickListener(v -> {
                 if (dialog != null) {

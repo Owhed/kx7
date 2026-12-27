@@ -131,7 +131,7 @@ public class StoriesUtilities {
         int state;
         int unreadState = 0;
         boolean showProgress = storiesController.isLoading(dialogId);
-        boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId) && !params.isDialogStoriesCell;
+        boolean isForum = (ChatObject.isForum(UserConfig.selectedAccount, dialogId) || params.kxShaped) && !params.isDialogStoriesCell;
         if (params.drawHiddenStoriesAsSegments) {
             hasStories = storiesController.hasHiddenStories();
         }
@@ -1203,6 +1203,8 @@ public class StoriesUtilities {
     }
 
     public static class AvatarStoryParams {
+        /** kx7: the avatar is a (rounded) square, so its story ring is too. */
+        public boolean kxShaped;
         public boolean drawSegments = true;
         public boolean animate = true;
         public int storyId;
