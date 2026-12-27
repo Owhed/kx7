@@ -114,6 +114,7 @@
     KXStoriesBar *_storiesBar;
     NSArray *_dialogs;
     NSMutableDictionary *_typing; // peer -> date until
+    bool _reloadScheduled;
 }
 
 - (instancetype)initWithStyle:(UITableViewStyle)style {
@@ -177,24 +178,27 @@
 }
 
 - (void)dialogsChanged:(NSNotification *)__unused notification {
-    // several notifications come in one burst: redraw once
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadAfterChange) object:nil];
-    [self performSelector:@selector(reloadAfterChange) withObject:nil afterDelay:0.05];
+    // a busy group sends several a second: redraw once for all that come meanwhile
+    if (!_reloadScheduled) {
+        _reloadScheduled = true;
+        [self performSelector:@selector(reloadAfterChange) withObject:nil afterDelay:0.3];
+    }
 }
 
 - (void)reloadAfterChange {
+    _reloadScheduled = false;
     if (![KXAccount shared].isLoadingDialogs) {
         [self.refreshControl endRefreshing];
     }
-    [self reload];
+    // under an open chat the list is not seen: viewWillAppear reads it again
+    if (self.isViewLoaded && self.view.window != nil) {
+        [self reload];
+    }
     [self updateUnreadBadge];
 }
 
 - (void)updateUnreadBadge {
-    int unread = 0;
-    for (KXDialog *dialog in _dialogs) {
-        unread += dialog.unreadCount > 0 ? 1 : 0;
-    }
+    int unread = [[KXStore shared] unreadDialogCount];
     self.navigationController.tabBarItem.badgeValue = unread > 0 ? [NSString stringWithFormat:@"%d", unread] : nil;
     [UIApplication sharedApplication].applicationIconBadgeNumber = unread;
 }

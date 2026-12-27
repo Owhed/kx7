@@ -42,6 +42,8 @@ unichar KXPeerKeyKind(NSString *peer);                   // 'u', 'c', 'h'
 - (void)putMessages:(NSArray *)messages;                 // Message objects; messageEmpty is skipped
 - (KXTLObject *)messageWithId:(int32_t)messageId peer:(NSString *)peer;
 - (NSArray *)messagesForPeer:(NSString *)peer beforeId:(int32_t)beforeId limit:(int)limit; // newest first
+// Going back down a long chat: the id after the next `count` messages starting with `fromId`, or 0 when there are fewer
+- (int32_t)messageIdAfterCount:(int)count fromId:(int32_t)fromId peer:(NSString *)peer;
 - (NSArray *)localMessagesForPeer:(NSString *)peer;      // not yet sent (negative ids), oldest first
 - (void)deleteMessageIds:(NSArray *)ids peer:(NSString *)peer;
 - (void)deleteMessageIdsFromAnyPrivateChat:(NSArray *)ids; // updateDeleteMessages names no chat
@@ -49,6 +51,7 @@ unichar KXPeerKeyKind(NSString *peer);                   // 'u', 'c', 'h'
 
 // dialogs
 - (NSArray *)dialogs;                                    // pinned first, then by date
+- (int)unreadDialogCount;                                // among the ones dialogs returns
 - (KXDialog *)dialogForPeer:(NSString *)peer;
 - (void)putDialog:(KXDialog *)dialog;
 - (void)removeDialogForPeer:(NSString *)peer;

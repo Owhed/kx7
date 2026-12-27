@@ -45,6 +45,7 @@ static NSString *KXChatKeyForObject(KXTLObject *chat) {
     sqlite3 *_db;
     NSCache *_userCache;
     NSCache *_chatCache;
+    NSCache *_messageCache; // parsed messages by peer and id, as they are in the database
     int _transactionDepth;
 }
 
@@ -64,6 +65,8 @@ static NSString *KXChatKeyForObject(KXTLObject *chat) {
         _userCache.countLimit = 500;
         _chatCache = [[NSCache alloc] init];
         _chatCache.countLimit = 300;
+        _messageCache = [[NSCache alloc] init];
+        _messageCache.countLimit = 600; // more than an open chat shows (KXMaxMessages), or each reload would parse it all
     }
     return self;
 }
@@ -97,6 +100,8 @@ static NSString *KXChatKeyForObject(KXTLObject *chat) {
     [self exec:@"CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, data BLOB)"];
     [self exec:@"CREATE TABLE IF NOT EXISTS chats (peer TEXT PRIMARY KEY, data BLOB)"];
     [self exec:@"CREATE TABLE IF NOT EXISTS messages (peer TEXT, id INTEGER, date INTEGER, data BLOB, PRIMARY KEY (peer, id))"];
+    // updateDeleteMessages names only ids: without the index each one read the whole table
+    [self exec:@"CREATE INDEX IF NOT EXISTS messages_id ON messages (id)"];
     [self exec:@"CREATE TABLE IF NOT EXISTS dialogs (peer TEXT PRIMARY KEY, top_id INTEGER, top_date INTEGER, unread INTEGER, read_in INTEGER, read_out INTEGER, pinned INTEGER, pinned_order INTEGER)"];
     [self exec:@"CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value BLOB)"];
 }
@@ -110,6 +115,7 @@ static NSString *KXChatKeyForObject(KXTLObject *chat) {
     [self exec:@"DELETE FROM kv"];
     [_userCache removeAllObjects];
     [_chatCache removeAllObjects];
+    [_messageCache removeAllObjects];
 }
 
 - (sqlite3_stmt *)prepare:(NSString *)sql {
@@ -270,6 +276,23 @@ static NSString *KXColumnText(sqlite3_stmt *statement, int index) {
 
 // --- messages
 
+static NSString *KXMessageKey(NSString *peer, int32_t messageId) {
+    return [NSString stringWithFormat:@"%@_%d", peer, messageId];
+}
+
+// Parsing is the slow part of reading a chat, so a row is parsed only when it is not in memory
+- (KXTLObject *)messageFromStatement:(sqlite3_stmt *)statement idColumn:(int)idColumn dataColumn:(int)dataColumn peer:(NSString *)peer {
+    NSString *key = KXMessageKey(peer, sqlite3_column_int(statement, idColumn));
+    KXTLObject *message = [_messageCache objectForKey:key];
+    if (message == nil) {
+        message = [KXTLObject parse:KXColumnBlob(statement, dataColumn)];
+        if (message != nil) {
+            [_messageCache setObject:message forKey:key];
+        }
+    }
+    return message;
+}
+
 - (void)putMessages:(NSArray *)messages {
     if (messages.count == 0) {
         return;
@@ -286,6 +309,7 @@ static NSString *KXColumnText(sqlite3_stmt *statement, int index) {
             if (peer == nil || data == nil) {
                 continue;
             }
+            [self->_messageCache removeObjectForKey:KXMessageKey(peer, [message int32:@"id"])];
             KXBindText(statement, 1, peer);
             sqlite3_bind_int(statement, 2, [message int32:@"id"]);
             sqlite3_bind_int(statement, 3, [message int32:@"date"]);
@@ -303,12 +327,12 @@ static NSString *KXColumnText(sqlite3_stmt *statement, int index) {
 
 - (KXTLObject *)messageWithId:(int32_t)messageId peer:(NSString *)peer {
     [self open];
-    sqlite3_stmt *statement = [self prepare:@"SELECT data FROM messages WHERE peer = ? AND id = ?"];
+    sqlite3_stmt *statement = [self prepare:@"SELECT id, data FROM messages WHERE peer = ? AND id = ?"];
     KXBindText(statement, 1, peer);
     sqlite3_bind_int(statement, 2, messageId);
     KXTLObject *message = nil;
     if (sqlite3_step(statement) == SQLITE_ROW) {
-        message = [KXTLObject parse:KXColumnBlob(statement, 0)];
+        message = [self messageFromStatement:statement idColumn:0 dataColumn:1 peer:peer];
     }
     sqlite3_finalize(statement);
     return message;
@@ -316,16 +340,30 @@ static NSString *KXColumnText(sqlite3_stmt *statement, int index) {
 
 - (NSArray *)messagesForPeer:(NSString *)peer beforeId:(int32_t)beforeId limit:(int)limit {
     [self open];
-    sqlite3_stmt *statement = [self prepare:@"SELECT data FROM messages WHERE peer = ? AND id > 0 AND id < ? ORDER BY id DESC LIMIT ?"];
+    sqlite3_stmt *statement = [self prepare:@"SELECT id, data FROM messages WHERE peer = ? AND id > 0 AND id < ? ORDER BY id DESC LIMIT ?"];
     KXBindText(statement, 1, peer);
     sqlite3_bind_int(statement, 2, beforeId > 0 ? beforeId : INT32_MAX);
     sqlite3_bind_int(statement, 3, limit);
     NSMutableArray *result = [[NSMutableArray alloc] init];
     while (sqlite3_step(statement) == SQLITE_ROW) {
-        KXTLObject *message = [KXTLObject parse:KXColumnBlob(statement, 0)];
+        KXTLObject *message = [self messageFromStatement:statement idColumn:0 dataColumn:1 peer:peer];
         if (message != nil) {
             [result addObject:message];
         }
+    }
+    sqlite3_finalize(statement);
+    return result;
+}
+
+- (int32_t)messageIdAfterCount:(int)count fromId:(int32_t)fromId peer:(NSString *)peer {
+    [self open];
+    sqlite3_stmt *statement = [self prepare:@"SELECT id FROM messages WHERE peer = ? AND id >= ? AND id > 0 ORDER BY id ASC LIMIT 1 OFFSET ?"];
+    KXBindText(statement, 1, peer);
+    sqlite3_bind_int(statement, 2, fromId);
+    sqlite3_bind_int(statement, 3, count);
+    int32_t result = 0;
+    if (sqlite3_step(statement) == SQLITE_ROW) {
+        result = sqlite3_column_int(statement, 0);
     }
     sqlite3_finalize(statement);
     return result;
@@ -353,6 +391,7 @@ static NSString *KXColumnText(sqlite3_stmt *statement, int index) {
     [self transaction:^{
         sqlite3_stmt *statement = [self prepare:@"DELETE FROM messages WHERE peer = ? AND id = ?"];
         for (NSNumber *messageId in ids) {
+            [self->_messageCache removeObjectForKey:KXMessageKey(peer, [messageId intValue])];
             KXBindText(statement, 1, peer);
             sqlite3_bind_int(statement, 2, [messageId intValue]);
             sqlite3_step(statement);
@@ -412,6 +451,14 @@ static KXDialog *KXDialogFromRow(sqlite3_stmt *statement) {
     while (sqlite3_step(statement) == SQLITE_ROW) {
         [result addObject:KXDialogFromRow(statement)];
     }
+    sqlite3_finalize(statement);
+    return result;
+}
+
+- (int)unreadDialogCount {
+    [self open];
+    sqlite3_stmt *statement = [self prepare:@"SELECT COUNT(*) FROM (SELECT unread FROM dialogs ORDER BY pinned DESC, pinned_order DESC, top_date DESC LIMIT 500) WHERE unread > 0"];
+    int result = sqlite3_step(statement) == SQLITE_ROW ? sqlite3_column_int(statement, 0) : 0;
     sqlite3_finalize(statement);
     return result;
 }

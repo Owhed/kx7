@@ -28,6 +28,10 @@ typedef NS_ENUM(NSInteger, KXItemKind) {
 
 static const CGFloat KXBubbleTail = 6;
 static const CGFloat KXTextFontSize = 16;
+// How much of a chat is in memory: a phone with 256 MB cannot hold a long one whole. Past the limit the far end is let go
+static const int KXFirstMessages = 40;
+static const int KXMaxMessages = 400;
+static const int KXWindowStep = 200;
 
 // What a row shows and where, computed once per width
 @interface KXChatItem : NSObject
@@ -638,7 +642,13 @@ static NSCache *KXStickerCache(void) {
     NSArray *_messages;      // oldest first, server messages then local ones
     NSArray *_items;         // KXChatItem with date rows
     NSMutableDictionary *_itemCache;
+    NSMutableDictionary *_previousItems; // while the rows are built again
     int _shownCount;
+    int32_t _beforeId;       // only messages before this id are shown; 0: up to the newest
+    NSUInteger _localCount;  // messages not sent yet, as of the last reload
+    bool _movingWindow;
+    bool _reloadScheduled;
+    bool _titleScheduled;
     bool _loadingOlder;
     bool _reachedStart;
     CGFloat _keyboardHeight;
@@ -661,7 +671,7 @@ static NSCache *KXStickerCache(void) {
     self = [super initWithNibName:nil bundle:nil];
     if (self != nil) {
         _peer = peer;
-        _shownCount = 40;
+        _shownCount = KXFirstMessages;
         _itemCache = [[NSMutableDictionary alloc] init];
         self.hidesBottomBarWhenPushed = true;
         NSNotificationCenter *center = [NSNotificationCenter defaultCenter];
@@ -816,7 +826,7 @@ static NSCache *KXStickerCache(void) {
 }
 
 - (bool)isAtBottom {
-    return _tableView.contentOffset.y + _tableView.bounds.size.height >= _tableView.contentSize.height - 40;
+    return _beforeId == 0 && _tableView.contentOffset.y + _tableView.bounds.size.height >= _tableView.contentSize.height - 40;
 }
 
 - (void)scrollToBottomAnimated:(bool)animated {
@@ -854,6 +864,15 @@ static NSCache *KXStickerCache(void) {
 }
 
 - (void)peersChanged:(NSNotification *)__unused notification {
+    // every message of a group brings its sender
+    if (!_titleScheduled) {
+        _titleScheduled = true;
+        [self performSelector:@selector(updateTitleAfterChange) withObject:nil afterDelay:0.5];
+    }
+}
+
+- (void)updateTitleAfterChange {
+    _titleScheduled = false;
     [self updateTitle];
 }
 
@@ -867,8 +886,11 @@ static NSCache *KXStickerCache(void) {
     if (![notification.userInfo[@"peer"] isEqualToString:_peer]) {
         return;
     }
-    [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(reloadAfterChange) object:nil];
-    [self performSelector:@selector(reloadAfterChange) withObject:nil afterDelay:0.05];
+    // one reload for all the messages that come meanwhile
+    if (!_reloadScheduled) {
+        _reloadScheduled = true;
+        [self performSelector:@selector(reloadAfterChange) withObject:nil afterDelay:0.2];
+    }
 }
 
 - (void)outgoingChanged:(NSNotification *)notification {
@@ -878,22 +900,81 @@ static NSCache *KXStickerCache(void) {
     }
 }
 
+- (int32_t)newestMessageId {
+    for (KXTLObject *message in [_messages reverseObjectEnumerator]) {
+        int32_t messageId = [message int32:@"id"];
+        if (messageId > 0) {
+            return messageId;
+        }
+    }
+    return 0;
+}
+
 - (void)reloadAfterChange {
+    _reloadScheduled = false;
+    NSUInteger localBefore = _localCount;
+    NSUInteger localNow = [[KXStore shared] localMessagesForPeer:_peer].count;
+    if (_beforeId != 0 && localNow > localBefore) {
+        // you wrote something while reading old messages: back to the newest ones
+        [self reloadMessagesScrollToBottom:true];
+        return;
+    }
     bool atBottom = [self isAtBottom];
-    NSUInteger before = _messages.count;
-    [self reloadMessagesScrollToBottom:false];
-    if (atBottom || (_messages.count > before && [(KXTLObject *)_messages.lastObject flag:@"out"])) {
-        [self scrollToBottomAnimated:_messages.count != before];
+    int32_t newestBefore = [self newestMessageId];
+    if (atBottom || localNow > localBefore) {
+        [self reloadMessagesScrollToBottom:false];
+        [self scrollToBottomAnimated:[self newestMessageId] != newestBefore || _localCount != localBefore];
+    } else {
+        [self reloadKeepingPosition];
     }
     if (self.view.window != nil) {
         [self markRead];
     }
 }
 
+// Reads the messages again and leaves the ones on screen where they are, whatever was added or dropped around them
+- (void)reloadKeepingPosition {
+    int32_t anchorId = 0;
+    CGFloat anchorY = 0;
+    for (NSIndexPath *indexPath in _tableView.indexPathsForVisibleRows) {
+        KXChatItem *item = indexPath.row < (NSInteger)_items.count ? _items[indexPath.row] : nil;
+        if (item.message != nil) {
+            anchorId = [item.message int32:@"id"];
+            anchorY = [_tableView rectForRowAtIndexPath:indexPath].origin.y - _tableView.contentOffset.y;
+            break;
+        }
+    }
+    [self reloadMessagesScrollToBottom:false];
+    [_tableView layoutIfNeeded];
+    if (anchorId == 0) {
+        return;
+    }
+    for (NSUInteger i = 0; i < _items.count; i++) {
+        KXChatItem *item = _items[i];
+        if (item.message != nil && [item.message int32:@"id"] == anchorId) {
+            CGFloat y = [_tableView rectForRowAtIndexPath:[NSIndexPath indexPathForRow:(NSInteger)i inSection:0]].origin.y - anchorY;
+            _tableView.contentOffset = CGPointMake(0, MAX(0, MIN(y, _tableView.contentSize.height - _tableView.bounds.size.height)));
+            break;
+        }
+    }
+}
+
 - (void)reloadMessagesScrollToBottom:(bool)scroll {
     KXStore *store = [KXStore shared];
-    NSArray *server = [[[store messagesForPeer:_peer beforeId:0 limit:_shownCount] reverseObjectEnumerator] allObjects];
+    if (scroll) {
+        // the newest messages, however far back the chat was open
+        _beforeId = 0;
+        if (_shownCount > KXFirstMessages) {
+            _shownCount = KXFirstMessages;
+            _reachedStart = false;
+        }
+    }
+    NSArray *server = [[[store messagesForPeer:_peer beforeId:_beforeId limit:_shownCount] reverseObjectEnumerator] allObjects];
     NSArray *local = [store localMessagesForPeer:_peer];
+    _localCount = local.count;
+    if (_beforeId != 0) {
+        local = @[];
+    }
     _messages = [server arrayByAddingObjectsFromArray:local];
     [self buildItems];
     [_tableView reloadData];
@@ -911,6 +992,9 @@ static NSCache *KXStickerCache(void) {
     NSMutableArray *items = [[NSMutableArray alloc] init];
     NSCalendar *calendar = [NSCalendar currentCalendar];
     NSDateComponents *lastDay = nil;
+    // only the rows still shown stay in the cache
+    _previousItems = _itemCache;
+    _itemCache = [[NSMutableDictionary alloc] init];
     for (KXTLObject *message in _messages) {
         NSDate *date = [NSDate dateWithTimeIntervalSince1970:[message int32:@"date"]];
         NSDateComponents *day = [calendar components:NSYearCalendarUnit | NSMonthCalendarUnit | NSDayCalendarUnit fromDate:date];
@@ -924,6 +1008,7 @@ static NSCache *KXStickerCache(void) {
         [items addObject:[self itemForMessage:message]];
     }
     _items = items;
+    _previousItems = nil;
 }
 
 + (NSString *)dayString:(NSDate *)date {
@@ -949,8 +1034,9 @@ static NSCache *KXStickerCache(void) {
 
 - (KXChatItem *)itemForMessage:(KXTLObject *)message {
     NSString *cacheKey = [NSString stringWithFormat:@"%d_%d_%d", [message int32:@"id"], [message int32:@"edit_date"], (int)[message string:@"message"].length];
-    KXChatItem *cached = _itemCache[cacheKey];
+    KXChatItem *cached = _itemCache[cacheKey] ?: _previousItems[cacheKey];
     if (cached != nil) {
+        _itemCache[cacheKey] = cached;
         cached.message = message; // a fresh copy from the store: same content, current flags
         return cached;
     }
@@ -1226,9 +1312,24 @@ static NSCache *KXStickerCache(void) {
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    if (scrollView.contentOffset.y < 300 && !_loadingOlder && !_reachedStart && _messages.count > 0) {
-        [self loadOlder];
+    if (_movingWindow || _loadingOlder || _messages.count == 0) {
+        return;
     }
+    if (scrollView.contentOffset.y < 300 && !_reachedStart) {
+        [self loadOlder];
+    } else if (_beforeId != 0 && scrollView.contentOffset.y + scrollView.bounds.size.height > scrollView.contentSize.height - 300) {
+        [self showNewer];
+    }
+}
+
+// Back down a long chat: the next messages come from the store, the oldest are let go
+- (void)showNewer {
+    _movingWindow = true;
+    _beforeId = [[KXStore shared] messageIdAfterCount:KXWindowStep fromId:_beforeId peer:_peer];
+    _shownCount = KXMaxMessages;
+    _reachedStart = false;
+    [self reloadKeepingPosition];
+    _movingWindow = false;
 }
 
 - (void)scrollViewWillBeginDragging:(UIScrollView *)__unused scrollView {
@@ -1274,28 +1375,31 @@ static NSCache *KXStickerCache(void) {
 }
 
 - (void)showMoreKeepingPosition:(int)count {
-    bool wasEmpty = _items.count == 0;
-    CGFloat fromBottom = _tableView.contentSize.height - _tableView.contentOffset.y;
-    _shownCount += count;
-    [self reloadMessagesScrollToBottom:false];
-    [_tableView layoutIfNeeded];
-    if (wasEmpty) {
+    _movingWindow = true;
+    if (_items.count == 0) {
+        _shownCount += count;
+        [self reloadMessagesScrollToBottom:false];
+        [_tableView layoutIfNeeded];
         [self scrollToBottomAnimated:false];
     } else {
-        _tableView.contentOffset = CGPointMake(0, MAX(0, _tableView.contentSize.height - fromBottom));
+        _shownCount += count;
+        if (_shownCount > KXMaxMessages) {
+            // the newest are far below the screen: let them go
+            NSArray *newestFirst = [[KXStore shared] messagesForPeer:_peer beforeId:_beforeId limit:KXWindowStep];
+            if (newestFirst.count == (NSUInteger)KXWindowStep) {
+                _beforeId = [(KXTLObject *)newestFirst.lastObject int32:@"id"];
+                _shownCount -= KXWindowStep;
+            }
+        }
+        [self reloadKeepingPosition];
     }
+    _movingWindow = false;
 }
 
 - (void)markRead {
-    int32_t maxId = 0;
-    for (KXTLObject *message in [_messages reverseObjectEnumerator]) {
-        int32_t messageId = [message int32:@"id"];
-        if (messageId > 0) {
-            maxId = messageId;
-            break;
-        }
+    if (_beforeId == 0) {
+        [[KXAccount shared] markReadPeer:_peer maxId:[self newestMessageId]];
     }
-    [[KXAccount shared] markReadPeer:_peer maxId:maxId];
 }
 
 - (KXChatItem *)itemAtPoint:(CGPoint)point {
