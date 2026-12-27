@@ -609,6 +609,8 @@ struct MusicProSettingsView: View {
     @State private var uiMusic = KxTheme.musicReactive
     @State private var layoutFriends = KxTheme.friendsRow
     @State private var layoutFriendsBelow = KxTheme.friendsBelowFolders
+    @State private var squareAvatars = KxTheme.squareAvatars
+    @State private var messageSeconds = KxTheme.messageSeconds
     @State private var profileOrder = KxTheme.profileOrder
     @State private var language = KxLanguage.choice
     @State private var hidePhone = KxPrivacy.hidePhone
@@ -731,11 +733,12 @@ struct MusicProSettingsView: View {
                         KxTheme.musicReactive = value
                     }))
                 }
-                Section(header: Text(mpText("Layout", "Расположение")), footer: Text(mpText("The Saved Messages icon and the layout change after the app restarts.", "Иконка «Избранного» и расположение меняются после перезапуска приложения."))) {
+                Section(header: Text(mpText("Layout", "Расположение")), footer: Text(mpText("The Saved Messages icon, the avatar shape and the layout change after the app restarts. People with a kx7 avatar decoration keep a round avatar next to messages.", "Иконка «Избранного», форма аватарок и расположение меняются после перезапуска приложения. У людей с украшением аватарки kx7 она рядом с сообщениями остаётся круглой."))) {
                     Toggle(mpText("People row at the top", "Ряд собеседников сверху"), isOn: Binding(get: { self.layoutFriends }, set: { value in
                         self.layoutFriends = value
                         KxTheme.friendsRow = value
                     }))
+                    KxAvatarAndTimeRows(squareAvatars: self.$squareAvatars, messageSeconds: self.$messageSeconds)
                     Picker(mpText("Profile rows", "Строки в профиле"), selection: Binding(get: { self.profileOrder }, set: { value in
                         self.profileOrder = value
                         KxTheme.profileOrder = value
@@ -919,6 +922,25 @@ struct MusicProSettingsView: View {
                 self.sleepLeft = MusicSleepTimer.shared.minutesLeft
                 self.sleepEndOfTrack = MusicSleepTimer.shared.isEndOfTrack
             }
+        }
+    }
+}
+
+/// Two rows of the "Layout" section, apart because a SwiftUI section holds at most 10 views.
+private struct KxAvatarAndTimeRows: View {
+    @Binding var squareAvatars: Bool
+    @Binding var messageSeconds: Bool
+
+    var body: some View {
+        Group {
+            Toggle(mpText("Rounded-square avatars", "Аватарки скруглённым квадратом"), isOn: Binding(get: { self.squareAvatars }, set: { value in
+                self.squareAvatars = value
+                KxTheme.squareAvatars = value
+            }))
+            Toggle(mpText("Seconds in message time", "Секунды во времени сообщений"), isOn: Binding(get: { self.messageSeconds }, set: { value in
+                self.messageSeconds = value
+                KxTheme.messageSeconds = value
+            }))
         }
     }
 }

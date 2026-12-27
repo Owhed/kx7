@@ -26,6 +26,14 @@ public enum KxPublicStyle {
         ("Sakura", "Сакура"),
         ("Toxic", "Токсик"),
         ("Royal", "Королевский"),
+        ("Lavender", "Лаванда"),
+        ("Mint", "Мята"),
+        ("Galaxy", "Галактика"),
+        ("Cotton candy", "Сладкая вата"),
+        ("Blood moon", "Кровавая луна"),
+        ("Electric", "Электрик"),
+        ("Chrome", "Хром"),
+        ("Peach", "Персик"),
     ]
     private static let gradients: [[UInt32]] = [
         [],
@@ -41,6 +49,14 @@ public enum KxPublicStyle {
         [0xFFB7C5, 0xFF6F91],
         [0x39FF14, 0xB8FF00],
         [0x7F00FF, 0xE100FF, 0xFFD700],
+        [0xC471F5, 0xFA71CD],
+        [0x43E97B, 0x38F9D7],
+        [0x3A1C71, 0xD76D77, 0xFFAF7B],
+        [0xFF9FF3, 0x74B9FF],
+        [0x8E0E00, 0xFF4B2B],
+        [0x0072FF, 0x00F2FE],
+        [0x8E9EAB, 0xFFFFFF, 0x8E9EAB],
+        [0xFFECD2, 0xFC8F6A],
     ]
 
     public static func gradientName(_ index: Int) -> String {

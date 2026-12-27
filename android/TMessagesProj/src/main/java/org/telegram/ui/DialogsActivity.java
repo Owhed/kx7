@@ -1212,7 +1212,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     int contentHeightSpec = View.MeasureSpec.makeMeasureSpec(Math.max(dp(10), h + dp(2) - actionBar.getMeasuredHeight()), View.MeasureSpec.EXACTLY);
                     child.measure(contentWidthSpec, contentHeightSpec);
                 } else if (child instanceof ViewPage) {
-                    int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize - (kxServerRail != null ? dp(org.telegram.ui.MusicPro.KxServerRail.WIDTH_DP) : 0), View.MeasureSpec.EXACTLY);
+                    int contentWidthSpec = View.MeasureSpec.makeMeasureSpec(widthSize - (kxServerRail != null ? dp(org.telegram.ui.MusicPro.KxServerRail.widthDp()) : 0), View.MeasureSpec.EXACTLY);
                     int h = heightSize + dp(2);
                     if (rightSlidingDialogContainer.hasFragment()) {
                         if (canShowFilterTabsView) {
@@ -4049,7 +4049,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             final boolean kxRail = pagesCount == 2 && folderId == 0 && communityId == 0 && initialDialogsType == DIALOGS_TYPE_DEFAULT && !onlySelect
                     && org.telegram.messenger.musicpro.KxDiscord.isLayoutEnabled();
             contentView.addView(viewPage, kxRail
-                    ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, org.telegram.messenger.musicpro.KxDiscord.railRight() ? 0 : org.telegram.ui.MusicPro.KxServerRail.WIDTH_DP, 0, 0, 0)
+                    ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, org.telegram.messenger.musicpro.KxDiscord.railRight() ? 0 : org.telegram.ui.MusicPro.KxServerRail.widthDp(), 0, 0, 0)
                     : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             viewPage.dialogsType = initialDialogsType;
             viewPages[a] = viewPage;
@@ -4057,7 +4057,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 kxServerRail = new org.telegram.ui.MusicPro.KxServerRail(context, this,
                         this::kxRailTop,
                         () -> scrollToTop(true, true));
-                contentView.addView(kxServerRail, LayoutHelper.createFrame(org.telegram.ui.MusicPro.KxServerRail.WIDTH_DP, LayoutHelper.MATCH_PARENT, (org.telegram.messenger.musicpro.KxDiscord.railRight() ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP));
+                contentView.addView(kxServerRail, LayoutHelper.createFrame(org.telegram.ui.MusicPro.KxServerRail.widthDp(), LayoutHelper.MATCH_PARENT, (org.telegram.messenger.musicpro.KxDiscord.railRight() ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP));
             }
 
             viewPage.progressView = new FlickerLoadingView(context);

@@ -78,6 +78,18 @@ public enum KxTheme {
         set { UserDefaults.standard.set(newValue, forKey: "kx7.friendsBelowFolders") }
     }
 
+    /// Rounded-square avatars in the chat list and next to messages (read by AvatarNode, after a restart).
+    public static var squareAvatars: Bool {
+        get { return UserDefaults.standard.bool(forKey: "kx7.squareAvatars") }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.squareAvatars") }
+    }
+
+    /// Seconds in the time of messages: 14:05:31 (read by stringForMessageTimestampStatus).
+    public static var messageSeconds: Bool {
+        get { return UserDefaults.standard.bool(forKey: "kx7.messageSeconds") }
+        set { UserDefaults.standard.set(newValue, forKey: "kx7.messageSeconds") }
+    }
+
     /// Gradient names move while music plays.
     public static var musicReactive: Bool {
         get { return UserDefaults.standard.bool(forKey: "kx7.musicReactive") }

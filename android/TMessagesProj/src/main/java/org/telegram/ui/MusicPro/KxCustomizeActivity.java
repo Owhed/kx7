@@ -85,6 +85,9 @@ public class KxCustomizeActivity extends UniversalFragment {
     private static final int ID_TITLE_GREETING_NOW = 38;
     private static final int ID_BACKUP_EXPORT = 39;
     private static final int ID_BACKUP_IMPORT = 40;
+    private static final int ID_RAIL_SIZE = 41;
+    private static final int ID_AVATAR_SHAPE = 42;
+    private static final int ID_MESSAGE_SECONDS = 43;
     private static final int ID_MY_LOOK_BASE = 300;
     private static final int ID_WALLPAPER_BASE = 100;
     private static final int ID_LOOK_BASE = 200;
@@ -187,6 +190,7 @@ public class KxCustomizeActivity extends UniversalFragment {
         items.add(UItem.asHeader(t("Layout", "Расположение")));
         items.add(UItem.asCheck(ID_LAYOUT_RAIL_RIGHT, t("Column on the right", "Колонка справа")).setChecked(KxDiscord.railRight()));
         items.add(UItem.asButton(ID_RAIL_SHAPE, R.drawable.msg_groups, t("Icons in the column", "Иконки в колонке"), KxDiscord.railShapeName(KxDiscord.railShape())));
+        items.add(UItem.asButton(ID_RAIL_SIZE, R.drawable.msg_groups, t("Icon size in the column", "Размер иконок в колонке"), KxDiscord.railSizeName(KxDiscord.railSize())));
         items.add(UItem.asCheck(ID_RAIL_HIDE_MUTED, t("Hide muted chats from the column", "Скрывать заглушённые из колонки")).setChecked(KxDiscord.railHideMuted()));
         items.add(UItem.asCheck(ID_RAIL_UNREAD_FIRST, t("Unread chats first in the column", "Непрочитанные первыми в колонке")).setChecked(KxDiscord.railUnreadFirst()));
         items.add(UItem.asCheck(ID_RAIL_COUNTS, t("Unread counts in the column", "Число непрочитанных в колонке")).setChecked(KxDiscord.railCounts()));
@@ -296,12 +300,14 @@ public class KxCustomizeActivity extends UniversalFragment {
                 "Анимированный фон из четырёх цветов для всех чатов, как темы в Nitro. Сначала откроется предпросмотр, там нажмите «Применить».")));
 
         items.add(UItem.asHeader(t("Look", "Вид")));
+        items.add(UItem.asButton(ID_AVATAR_SHAPE, R.drawable.msg_contacts, t("Avatar shape", "Форма аватарок"), KxDiscord.railShapeName(KxDiscord.avatarShape())));
+        items.add(UItem.asCheck(ID_MESSAGE_SECONDS, t("Seconds in message time", "Секунды во времени сообщений")).setChecked(KxDiscord.messageSeconds()));
         items.add(UItem.asButton(ID_BUBBLES, R.drawable.msg_message, t("Message corners", "Углы сообщений"), bubbleName(SharedConfig.bubbleRadius)));
         items.add(UItem.asButton(ID_APP_ICON, R.drawable.msg_premium_icons, t("App icon", "Иконка приложения")));
         items.add(UItem.asButton(ID_MORE_APPEARANCE, R.drawable.msg_theme, t("Themes, font size, night mode", "Темы, размер шрифта, ночной режим")));
         items.add(UItem.asShadow(t(
-                "Profile effects and animated avatars from Nitro need Telegram's servers, so other people could not see them; kx7 changes only what is shown on this phone.",
-                "Эффекты профиля и анимированные аватарки, как в Nitro, требуют серверов Telegram, и другие люди их бы не увидели. kx7 меняет только то, что показывается на этом телефоне.")));
+                "The avatar shape works in the chat list and next to messages; people with a kx7 avatar decoration stay round. Seconds show in chats you open after the change. Profile effects and animated avatars from Nitro need Telegram's servers, so other people could not see them; kx7 changes only what is shown on this phone.",
+                "Форма аватарок работает в списке чатов и рядом с сообщениями; у людей с украшением аватарки kx7 она остаётся круглой. Секунды видны в чатах, открытых после изменения. Эффекты профиля и анимированные аватарки, как в Nitro, требуют серверов Telegram, и другие люди их бы не увидели. kx7 меняет только то, что показывается на этом телефоне.")));
 
         items.add(UItem.asHeader(t("Settings backup", "Копия настроек")));
         items.add(UItem.asButton(ID_BACKUP_EXPORT, R.drawable.msg_share, t("Share my kx7 settings", "Поделиться настройками kx7")));
@@ -787,6 +793,32 @@ public class KxCustomizeActivity extends UniversalFragment {
             }
             listView.adapter.update(true);
             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.dialogsNeedReload);
+            return;
+        }
+        if (item.id == ID_MESSAGE_SECONDS) {
+            KxDiscord.setMessageSeconds(!KxDiscord.messageSeconds());
+            listView.adapter.update(true);
+            return;
+        }
+        if (item.id == ID_RAIL_SIZE || item.id == ID_AVATAR_SHAPE) {
+            final boolean size = item.id == ID_RAIL_SIZE;
+            final CharSequence[] names = new CharSequence[3];
+            for (int i = 0; i < 3; i++) {
+                names[i] = size ? KxDiscord.railSizeName(i) : KxDiscord.railShapeName(i);
+            }
+            final AlertDialog.Builder builder = new AlertDialog.Builder(getContext(), getResourceProvider());
+            builder.setTitle(size ? t("Icon size in the column", "Размер иконок в колонке") : t("Avatar shape", "Форма аватарок"));
+            builder.setItems(names, (d, which) -> {
+                if (size) {
+                    KxDiscord.setRailSize(which);
+                    BulletinFactory.of(this).createSimpleBulletin(R.raw.info, t("Restart the app to see it", "Перезапустите приложение, чтобы увидеть")).show();
+                } else {
+                    KxDiscord.setAvatarShape(which);
+                    NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR | MessagesController.UPDATE_MASK_CHAT_AVATAR);
+                }
+                listView.adapter.update(true);
+            });
+            showDialog(builder.create());
             return;
         }
         if (item.id == ID_RAIL_SHAPE) {

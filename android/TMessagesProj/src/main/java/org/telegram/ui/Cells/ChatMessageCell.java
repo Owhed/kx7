@@ -15646,7 +15646,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 }
                 return LocaleController.formatPmEditedDate(editDate);
             }
-            return getString(R.string.EditedMessage) + " " + LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+            return getString(R.string.EditedMessage) + " " + kxTimeFormatter().format((long) (message.messageOwner.date) * 1000);
         } else if (current.isSaved && current.messageOwner.fwd_from != null && (current.messageOwner.fwd_from.date != 0 || current.messageOwner.fwd_from.saved_date != 0)
                 // A widget keeps its time alone in Saved Messages: the pill over its corner stays short.
                 && !(MessageObject.getMedia(current.messageOwner) instanceof TLRPC.TL_messageMediaWidget)) {
@@ -15656,7 +15656,14 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             }
             return LocaleController.formatSeenDate(date);
         }
-        return LocaleController.getInstance().getFormatterDay().format((long) (message.messageOwner.date) * 1000);
+        return kxTimeFormatter().format((long) (message.messageOwner.date) * 1000);
+    }
+
+    /** kx7: the time of a message, with seconds when chosen in Customization. */
+    private static org.telegram.messenger.time.FastDateFormat kxTimeFormatter() {
+        return org.telegram.messenger.musicpro.KxDiscord.messageSeconds()
+                ? LocaleController.getInstance().getFormatterDayWithSeconds()
+                : LocaleController.getInstance().getFormatterDay();
     }
 
     void measureTime(MessageObject messageObject) {
@@ -19601,6 +19608,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                     avatarImage.setImageCoords(avatarX, ny + dp(13) * (1.0f - scale), dp(26) * scale, dp(26) * scale);
                 }
                 avatarImage.setAlpha(avatarAlpha);
+                // kx7: the avatar shape chosen in Customization (setting an unchanged radius does nothing)
+                avatarImage.setRoundRadius(org.telegram.messenger.musicpro.KxDiscord.shapedAvatar(currentAccount, currentMessageObject != null ? currentMessageObject.getFromChatId() : 0)
+                        ? org.telegram.messenger.musicpro.KxDiscord.shapedAvatarRadius(dp(isCompactMode() ? KX_COMPACT_AVATAR_SIZE : 26)) : dp(21));
                 avatarImage.draw(canvas);
                 if (currentMessageObject != null && currentMessageObject.getFromChatId() > 0) {
                     // kx7: the sender's avatar frame, for kx7 users
