@@ -108,3 +108,17 @@ Xcode 14+ не умеет armv7 и deployment target ниже iOS 11, стары
 | 8 | Релиз: `kx7-ios6.ipa` в GitHub Release, отдельная строка в заметках. | Файл в релизе, проверка обновлений ищет `kx7-ios6.ipa`. |
 
 Этапы 0–1 — основа, после них станет видно, держит ли iOS 6 соединение и шифрование; дальше идём по одному этапу за PR.
+
+## 8. Что сделано (декабрь 2026)
+
+Клиент в `ios-legacy/` собирается целиком (armv7, iOS 6.0+, без Swift, `-Werror=unguarded-availability`):
+
+- `MtProtoKit/` — MtProtoKit из основного приложения с заменами для iOS 6 (`KXLegacyCompat.h`: OSSpinLock вместо os_unfair_lock, NSURLConnection вместо NSURLSession) и криптографией на libtommath (`MtProtoKit/Crypto`).
+- `Sources/TL` — схема TL (слой 236, `Resources/scheme.tl`) разбирается при запуске; объект = имя конструктора + поля.
+- `Sources/Core` — сеть (`KXNetwork`: главный DC, миграции, файловые DC), облачный пароль SRP-2048 (`KXSRP`).
+- `Sources/Data` — SQLite (`KXStore`), синхронизация по pts и getDifference, отправка и очередь (`KXAccount`), файлы, аватарки и кэш (`KXFiles`).
+- `Sources/UI` — вход (телефон, код, пароль, регистрация), вкладки Контакты / Чаты / Настройки, переписка с ответами, фото, видео и файлами, профиль, просмотр фото. Настройки: «Создатель @owhed», «Создатель идеи @y0kx7».
+
+Проверки: `tools/local_build.sh` (сборка и `check_macho.py`), `tools/run_host_tests.sh` (TL и SRP на Linux с GNUstep; SRP сверяется с сервером на Python, `tools/srp_check.py`). Ключи API CI берёт из секретов `TG_API_ID`/`TG_API_HASH` в `Resources/Config.plist`.
+
+Нет: звонков, историй, анимированных стикеров (показываются эмодзи), голосовых (только как файл), секретных чатов, пушей.

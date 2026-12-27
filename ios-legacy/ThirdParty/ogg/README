@@ -1,0 +1,2 @@
+Copied from ios/third-party (ogg), BSD-3-Clause, Copyright Xiph.Org Foundation and contributors.
+Only the decoder/stream parts kx7 needs (no HTTP).
