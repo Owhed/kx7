@@ -74,8 +74,76 @@ enum KxBackgroundRefresh {
 
 /// Shows the messages that `notificationMessages` reports while the app is not on screen as notifications.
 /// Follows the chat's own notification settings: `notify` is false and the message is marked muted for a muted
-/// chat, a chat type turned off in Notifications and Sounds, or a silent message.
+/// chat, a chat type turned off in Notifications and Sounds, or a silent message. Message previews turned off for the
+/// chat type, the chat or the topic leave the text out.
 func kxPostBackgroundNotifications(context: AccountContext, messageList: [([EngineRawMessage], EnginePeerGroupId, Bool, MessageHistoryThreadData?)], isLocked: Bool) {
+    var settingsPeerIds = Set<EnginePeer.Id>()
+    for (messages, _, _, _) in messageList {
+        for message in messages {
+            settingsPeerIds.insert(kxNotificationSettingsPeerId(message: message))
+        }
+    }
+    let _ = (context.engine.data.get(
+        TelegramEngine.EngineData.Item.NotificationSettings.Global(),
+        EngineDataMap(settingsPeerIds.map(TelegramEngine.EngineData.Item.Peer.NotificationSettings.init(id:)))
+    )
+    |> deliverOnMainQueue).start(next: { globalSettings, peerSettings in
+        kxPostBackgroundNotifications(context: context, messageList: messageList, isLocked: isLocked, globalSettings: globalSettings, peerSettings: peerSettings)
+    })
+}
+
+/// The chat whose notification settings apply to the message, as in TelegramCore's `messagesForNotification`: a
+/// mention or a reply to you follows its author's.
+private func kxNotificationSettingsPeerId(message: EngineRawMessage) -> EnginePeer.Id {
+    for attribute in message.attributes {
+        if let attribute = attribute as? NotificationInfoMessageAttribute, attribute.flags.contains(.personal), let author = message.author {
+            return author.id
+        }
+    }
+    return message.id.peerId
+}
+
+/// Whether the notification may show the message's text: the chat type's setting, then the chat's, then the topic's,
+/// as TelegramCore's `resolveNotificationSettings` does.
+private func kxDisplaysPreview(message: EngineRawMessage, chatPeer: EnginePeer, threadData: MessageHistoryThreadData?, globalSettings: EngineGlobalNotificationSettings, peerSettings: EnginePeer.NotificationSettings?) -> Bool {
+    var displaysPreview: Bool
+    var isMonoForum = false
+    if message.id.peerId.namespace == Namespaces.Peer.CloudUser {
+        displaysPreview = globalSettings.privateChats.displayPreviews
+    } else if case let .channel(channel) = chatPeer {
+        isMonoForum = channel.isMonoForum
+        if case .broadcast = channel.info {
+            displaysPreview = globalSettings.channels.displayPreviews
+        } else {
+            displaysPreview = globalSettings.groupChats.displayPreviews
+        }
+    } else {
+        displaysPreview = globalSettings.groupChats.displayPreviews
+    }
+    if let peerSettings {
+        switch peerSettings.displayPreviews {
+        case .default:
+            break
+        case .show:
+            displaysPreview = true
+        case .hide:
+            displaysPreview = false
+        }
+    }
+    if let threadData, !isMonoForum {
+        switch threadData.notificationSettings.displayPreviews {
+        case .default:
+            break
+        case .show:
+            displaysPreview = true
+        case .hide:
+            displaysPreview = false
+        }
+    }
+    return displaysPreview
+}
+
+private func kxPostBackgroundNotifications(context: AccountContext, messageList: [([EngineRawMessage], EnginePeerGroupId, Bool, MessageHistoryThreadData?)], isLocked: Bool, globalSettings: EngineGlobalNotificationSettings, peerSettings: [EnginePeer.Id: EnginePeer.NotificationSettings]) {
     let presentationData = context.sharedContext.currentPresentationData.with { $0 }
     let contentSettings = context.currentContentSettings.with { $0 }
     let accountPeerId = context.account.peerId
@@ -142,8 +210,12 @@ func kxPostBackgroundNotifications(context: AccountContext, messageList: [([Engi
                     title = "\(threadData.info.title) (\(chatTitle))"
                 }
                 content.title = title
-                let (text, _, _) = descriptionStringForMessage(contentSettings: contentSettings, message: EngineMessage(message), strings: presentationData.strings, nameDisplayOrder: presentationData.nameDisplayOrder, dateTimeFormat: presentationData.dateTimeFormat, accountPeerId: accountPeerId)
-                content.body = text.string
+                if kxDisplaysPreview(message: message, chatPeer: EnginePeer(chatPeer), threadData: threadData, globalSettings: globalSettings, peerSettings: peerSettings[kxNotificationSettingsPeerId(message: message)]) {
+                    let (text, _, _) = descriptionStringForMessage(contentSettings: contentSettings, message: EngineMessage(message), strings: presentationData.strings, nameDisplayOrder: presentationData.nameDisplayOrder, dateTimeFormat: presentationData.dateTimeFormat, accountPeerId: accountPeerId)
+                    content.body = text.string
+                } else {
+                    content.body = presentationData.strings.Watch_MessageView_Title
+                }
             }
             content.sound = .default
             content.threadIdentifier = "\(message.id.peerId.toInt64())"
