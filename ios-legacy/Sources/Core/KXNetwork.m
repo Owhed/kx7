@@ -95,6 +95,7 @@ static NSString *const KXMainDatacenterKey = @"kx7.mainDatacenterId";
     KXUpdateService *_updateService;
     NSString *_keychainPath;
     bool _started;
+    bool _paused; // the app is in the background
 }
 
 + (instancetype)shared {
@@ -180,6 +181,10 @@ static NSString *const KXMainDatacenterKey = @"kx7.mainDatacenterId";
     }
     session.proto.delegate = session;
     [session.proto addMessageService:session.requests];
+    // MTProto starts paused: without this nothing is ever sent (the first sign-in hung on "Далее")
+    if (!_paused) {
+        [session.proto resume];
+    }
     return session;
 }
 
@@ -337,6 +342,7 @@ static NSString *const KXMainDatacenterKey = @"kx7.mainDatacenterId";
 }
 
 - (void)pause {
+    _paused = true;
     [_main.proto pause];
     for (KXSession *worker in [_workers allValues]) {
         [worker.proto pause];
@@ -344,6 +350,7 @@ static NSString *const KXMainDatacenterKey = @"kx7.mainDatacenterId";
 }
 
 - (void)resume {
+    _paused = false;
     [_main.proto resume];
     for (KXSession *worker in [_workers allValues]) {
         [worker.proto resume];

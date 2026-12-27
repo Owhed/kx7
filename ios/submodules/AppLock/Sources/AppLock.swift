@@ -132,6 +132,14 @@ public final class AppLockContextImpl: AppLockContext {
         return self.lockStatus.isCurrentlyLocked
     }
     
+    /// kx7: whether the auto-lock time has run out by now. `isCurrentlyLocked` is recomputed only when one of its
+    /// inputs changes, and none does while the app is in the background, so there it can still say "unlocked".
+    /// The same check as the notification extension's. Main queue only.
+    public var isLockedByNow: Bool {
+        assert(Queue.mainQueue().isCurrent())
+        return isAppLocked(state: self.currentStateValue)
+    }
+    
     private var lastActiveTimestamp: Double?
     private var lastActiveValue: Bool = false
     private var biometricAuthenticationState = AppLockBiometricAuthenticationState()

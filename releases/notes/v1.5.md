@@ -10,6 +10,9 @@
 - Icon size in the groups column, 8 gradient chat backgrounds and 4 title fonts.
 - Fixed an error in the groups column that could close the app.
 
+**iPhone**
+- Background notifications no longer show the message text on the lock screen when the passcode lock is due or message previews are turned off.
+
 **iOS 6 (iPhone 3GS, iPod touch 4G)**
 - `kx7-ios6.ipa` is now a full client: sign-in, chats, photos, stickers, voice and round video messages, stories. Long chats keep only a part of the messages in memory. It needs a jailbroken device with AppSync.
 
@@ -29,6 +32,9 @@
 **Android**
 - Размер иконок в колонке групп, 8 градиентных фонов для чатов и 4 шрифта заголовка.
 - Исправлена ошибка в колонке групп, которая могла закрывать приложение.
+
+**iPhone**
+- Фоновые уведомления больше не показывают текст сообщения на экране блокировки, если пора спросить код-пароль или показ текста выключен.
 
 **iOS 6 (iPhone 3GS, iPod touch 4G)**
 - `kx7-ios6.ipa` теперь полноценный клиент: вход, чаты, фото, стикеры, голосовые и видеокружки, истории. В длинных чатах в памяти остаётся только часть сообщений. Нужен джейлбрейк с AppSync.
