@@ -29,3 +29,7 @@ for f in $(find ThirdParty/opus ThirdParty/ogg ThirdParty/opusfile -name '*.c');
 done
 $HOSTCC $HOSTFLAGS $OPUSFLAGS -ISources/Media Tests/OpusTests.m Sources/Media/KXOpus.m "$OUT"/opus-obj/*.o -lm -o "$OUT/opus"
 "$OUT/opus" ../ios/Telegram/WatchApp/Packages/OpusKit/Tests/OpusKitTests/Resources/voice_note.ogg ../ios/submodules/TelegramVoip/Tests/Fixtures/listener-audio.ogg
+# the auth key exchange needs from the libtommath provider: key fingerprint, prime checks, g^a mod p, raw RSA
+$HOSTCC $HOSTFLAGS $MTP -ISources/TL $CRYPTO Tests/HandshakeTests.m Tests/host_compat.m MtProtoKit/Crypto/KXTomEncryptionProvider.m MtProtoKit/Sources/MTEncryption.m MtProtoKit/Sources/MTAes.m \
+  MtProtoKit/Sources/MTBuffer.m MtProtoKit/Sources/MTBufferReader.m MtProtoKit/Sources/MTGzip.m MtProtoKit/Sources/MTLogging.m ThirdParty/libtommath/*.c -o "$OUT/handshake"
+"$OUT/handshake" | tail -1
