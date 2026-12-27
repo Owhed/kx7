@@ -222,7 +222,9 @@ static void KXFinishLogin(KXTLObject *authorization) {
     }
     self.busy = true;
     NSDictionary *args = @{@"phone_number": phone, @"api_id": @(network.apiId), @"api_hash": network.apiHash ?: @"", @"settings": [KXTLObject objectWithPredicate:@"codeSettings"]};
-    [network call:@"auth.sendCode" args:args completion:^(KXTLObject *sentCode, MTRpcError *error) {
+    __block bool answered = false;
+    id token = [network call:@"auth.sendCode" args:args completion:^(KXTLObject *sentCode, MTRpcError *error) {
+        answered = true;
         if (sentCode == nil) {
             [self failWithError:error.errorDescription];
             return;
@@ -236,6 +238,14 @@ static void KXFinishLogin(KXTLObject *authorization) {
             [KXTheme showAlertWithTitle:nil message:@"Telegram просит оплату за вход с этого номера. kx7 так не умеет."];
         }
     }];
+    // never spin forever: after a minute say so and let them try again
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(60 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!answered && self.busy) {
+            [network cancel:token];
+            self.busy = false;
+            [KXTheme showAlertWithTitle:@"Нет ответа от Telegram" message:@"Проверьте интернет (Wi-Fi) и дату и время в настройках устройства, затем нажмите «Далее» ещё раз."];
+        }
+    });
 }
 
 @end
