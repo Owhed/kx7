@@ -322,6 +322,8 @@ public final class KxFrameView: UIView {
     private let ornamentLayer = CAShapeLayer()
     private let ornamentDetail = CAShapeLayer()
     public private(set) var frameId: Int = 0
+    private var shownAvatarSize: CGFloat = 0.0
+    private var shownSize = CGSize()
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
@@ -359,12 +361,19 @@ public final class KxFrameView: UIView {
 
     /// Shows the frame `id` (0 hides it) around an avatar of `avatarSize` centered in this view.
     public func update(frameId id: Int, avatarSize: CGFloat) {
+        let isSame = id == self.frameId && avatarSize == self.shownAvatarSize && self.bounds.size == self.shownSize
         self.frameId = id
         guard KxDecor.isValidFrame(id) else {
             self.isHidden = true
             return
         }
         self.isHidden = false
+        if isSame {
+            // a chat lays its avatars out again on every update: the paths and gradients are already there
+            return
+        }
+        self.shownAvatarSize = avatarSize
+        self.shownSize = self.bounds.size
         let colors = KxDecor.frames[id].map { KxDecor.color($0).cgColor }
         self.gradientLayer.colors = colors
         self.glowLayer.colors = colors

@@ -213,6 +213,7 @@ public class KxUserPanel extends FrameLayout implements NotificationCenter.Notif
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        updateLater.cancel();
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.updateInterfaces);
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.userInfoDidLoad);
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
@@ -223,8 +224,19 @@ public class KxUserPanel extends FrameLayout implements NotificationCenter.Notif
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (id == NotificationCenter.updateInterfaces) {
+            // comes many times a second while a big group is active
+            updateLater.request();
+            return;
+        }
+        if (id == NotificationCenter.userInfoDidLoad && args.length > 0 && args[0] instanceof Long
+                && (Long) args[0] != UserConfig.getInstance(this.account).getClientUserId()) {
+            return; // someone else's profile
+        }
         update();
     }
+
+    private final org.telegram.messenger.musicpro.KxThrottle updateLater = new org.telegram.messenger.musicpro.KxThrottle(this::update, 500);
 
     /** "🎵 Artist — Title" while a song plays (kx7 "Playing track in the bottom panel"), otherwise null. */
     private static String playingTrack() {

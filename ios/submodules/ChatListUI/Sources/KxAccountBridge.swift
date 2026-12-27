@@ -484,6 +484,10 @@ public enum KxAccountBridge {
     private static func startPresenceTracking(_ context: AccountContext) {
         let selfId = context.account.peerId
         self.presenceListDisposable.set((context.engine.messages.chatList(group: .root, count: 100)
+        |> mapToThrottled { list -> Signal<EngineChatList, NoError> in
+            // a busy group changes the list many times a second: look at the latest one once a second
+            return .single(list) |> then(.complete() |> delay(1.0, queue: Queue.concurrentDefaultQueue()))
+        }
         |> map { list -> ([EnginePeer.Id: String], [EnginePeer.Id: KxOutgoingRead], [EnginePeer]) in
             var result: [EnginePeer.Id: String] = [:]
             var reads: [EnginePeer.Id: KxOutgoingRead] = [:]

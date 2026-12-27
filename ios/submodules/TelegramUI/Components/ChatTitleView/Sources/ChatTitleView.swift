@@ -268,6 +268,7 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
     
     public var titleContent: ChatTitleContent? {
         didSet {
+            self.kxIsNameStyled = false
             if let titleContent = self.titleContent {
                 let titleTheme = self.theme
                 
@@ -311,6 +312,7 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
                                         let kxName = NSAttributedString(string: EnginePeer(peer).displayTitle(strings: self.strings, displayOrder: self.nameDisplayOrder), font: titleFont, textColor: titleTheme.rootController.navigationBar.primaryTextColor)
                                         let kxAbout = (peerView.cachedData as? CachedUserData)?.about
                                         KxPublicStyle.remember(userId: peer.id.id._internalGetInt64Value(), about: kxAbout)
+                                        self.kxIsNameStyled = KxPublicStyle.decodeGradient(about: kxAbout) != 0
                                         segments = [.text(0, KxPublicStyle.styledName(kxName, about: kxAbout))]
                                     }
                                 }
@@ -789,7 +791,7 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
 
     private func kxStartPulse() {
         self.kxPulseTimer = Foundation.Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true, block: { [weak self] _ in
-            guard let self, KxTheme.isPulsing || self.kxWasPulsing, case .peer? = self.titleContent else {
+            guard let self, self.kxIsNameStyled, KxTheme.isPulsing || self.kxWasPulsing, case .peer? = self.titleContent else {
                 return
             }
             self.kxWasPulsing = KxTheme.isPulsing
@@ -798,6 +800,8 @@ public final class ChatTitleView: UIView, NavigationBarTitleView {
         })
     }
     private var kxWasPulsing = false
+    /// The title is a kx7 user's gradient name: only it moves with the music, groups' titles stay as they are.
+    private var kxIsNameStyled = false
     
     private func observeAgentSettings() {
         // While the agent API is parked (`agentApiIsAvailable` false) the title keeps a bot's usual status, not a

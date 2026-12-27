@@ -77,7 +77,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         listView.setItemAnimator(null);
         addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         followTop = this::followTopNow;
-        reload();
+        reload(true);
     }
 
     private int currentTop = -1;
@@ -114,12 +114,13 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         NotificationCenter.getInstance(account).addObserver(this, NotificationCenter.updateInterfaces);
         NotificationCenter.getGlobalInstance().addObserver(this, NotificationCenter.didSetNewTheme);
         getViewTreeObserver().addOnPreDrawListener(followTop);
-        reload();
+        reload(true);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        reloadLater.cancel();
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.dialogsNeedReload);
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.updateInterfaces);
         NotificationCenter.getGlobalInstance().removeObserver(this, NotificationCenter.didSetNewTheme);
@@ -133,11 +134,51 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             adapter.notifyDataSetChanged();
             return;
         }
-        reload();
+        // mask 0 is an update without details, such as changed notification settings
+        final int mask = id == NotificationCenter.updateInterfaces && args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
+        if (mask != 0 && (mask & ~IRRELEVANT) == 0) {
+            return;
+        }
+        reloadLater.request();
+    }
+
+    /** Updates that change nothing in the column; a busy group sends them many times a second. */
+    private static final int IRRELEVANT = MessagesController.UPDATE_MASK_STATUS | MessagesController.UPDATE_MASK_USER_PRINT
+            | MessagesController.UPDATE_MASK_CHAT_MEMBERS | MessagesController.UPDATE_MASK_SEND_STATE | MessagesController.UPDATE_MASK_MESSAGE_TEXT
+            | MessagesController.UPDATE_MASK_USER_PHONE | MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_AVATAR
+            | MessagesController.UPDATE_MASK_EMOJI_INTERACTIONS | MessagesController.UPDATE_MASK_EMOJI_STATUS;
+    private final org.telegram.messenger.musicpro.KxThrottle reloadLater = new org.telegram.messenger.musicpro.KxThrottle(this::reload, 300);
+    /** What the column shows now, to leave the icons alone when an update changed nothing in it. */
+    private long shown;
+    /** The archive's button, as of the last reload: the list may change only together with a notification to it. */
+    private boolean archiveShown;
+
+    /** Everything a row shows, folded into one number. */
+    private long contents(MessagesController controller) {
+        final boolean counts = KxDiscord.railCounts(); // muted chats have a grey number
+        long h = archiveShown ? 7 : 3;
+        h = h * 31 + chats.size();
+        for (int i = 0; i < chats.size(); i++) {
+            final TLRPC.Dialog d = chats.get(i);
+            final TLRPC.Chat chat = controller.getChat(-d.id);
+            h = h * 1000003 + d.id;
+            h = h * 1000003 + d.unread_count;
+            h = h * 1000003 + d.unread_mentions_count;
+            h = h * 1000003 + (d.unread_mark ? 1 : 0) + (counts && controller.isDialogMuted(d.id, 0) ? 2 : 0);
+            if (chat != null) {
+                h = h * 1000003 + (chat.photo != null ? chat.photo.photo_id : 1);
+                h = h * 1000003 + (chat.title != null ? chat.title.hashCode() : 0);
+            }
+        }
+        return h;
+    }
+
+    private void reload() {
+        reload(false);
     }
 
     @SuppressLint("NotifyDataSetChanged")
-    private void reload() {
+    private void reload(boolean force) {
         chats.clear();
         final MessagesController controller = MessagesController.getInstance(account);
         final ArrayList<TLRPC.Dialog> all = controller.getDialogs(0);
@@ -162,7 +203,12 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             chats.addAll(unread);
             chats.addAll(read);
         }
-        adapter.notifyDataSetChanged();
+        archiveShown = !controller.getDialogs(1).isEmpty();
+        final long now = contents(controller);
+        if (force || now != shown) {
+            shown = now;
+            adapter.notifyDataSetChanged();
+        }
     }
 
     private void open(TLRPC.Dialog dialog) {
@@ -173,13 +219,9 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         }
     }
 
-    /** The archive has chats: it gets a button under the home button (the chat list no longer shows it). */
-    private boolean hasArchive() {
-        return !MessagesController.getInstance(account).getDialogs(1).isEmpty();
-    }
-
+    /** An archive with chats gets a button under the home button (the chat list no longer shows it). */
     private int firstChatPosition() {
-        return hasArchive() ? 2 : 1;
+        return archiveShown ? 2 : 1;
     }
 
     private void openArchive() {

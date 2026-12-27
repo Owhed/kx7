@@ -47,6 +47,9 @@ public final class KxPresenceLog implements NotificationCenter.NotificationCente
     /** user id -> since when we have seen them online (0: offline) */
     private final HashMap<Long, Long> onlineSince = new HashMap<>();
 
+    /** A busy group reloads the chat list many times a second; the statuses are compared once for all of them. */
+    private final KxThrottle statusCheck = new KxThrottle(this::checkStatuses, 1000);
+
     private KxPresenceLog(int account) {
         this.account = account;
     }
@@ -79,10 +82,10 @@ public final class KxPresenceLog implements NotificationCenter.NotificationCente
         if (id == NotificationCenter.updateInterfaces) {
             final int mask = args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
             if ((mask & MessagesController.UPDATE_MASK_STATUS) != 0) {
-                checkStatuses();
+                statusCheck.request();
             }
         } else if (id == NotificationCenter.dialogsNeedReload) {
-            checkStatuses();
+            statusCheck.request();
         } else if (id == NotificationCenter.messagesRead) {
             if (args.length > 1 && args[1] instanceof LongSparseIntArray) {
                 final LongSparseIntArray outbox = (LongSparseIntArray) args[1];

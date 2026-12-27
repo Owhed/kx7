@@ -8,12 +8,10 @@ import android.graphics.SweepGradient;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.HashMap;
-import java.util.HashSet;
 
 /**
  * kx7's Discord-like profile decorations that other kx7 users see: an avatar frame (like Discord's avatar decorations)
@@ -237,7 +235,7 @@ public final class KxDecor {
 
     // ---- who has what ----
 
-    private static final HashMap<Long, Object[]> cache = new HashMap<>();
+    private static final android.util.LruCache<Long, Object[]> cache = new android.util.LruCache<>(2000);
 
     /** The avatar frame kx7 shows for a user (0 = none): yours for any of your accounts, else from their bio. */
     public static int frameOf(int account, long userId) {
@@ -275,86 +273,32 @@ public final class KxDecor {
                 }
             }
             final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
-            if (full == null) {
-                requestFull(account, userId);
+            final String about = full != null ? full.about : KxProfileLoader.about(userId);
+            if (about == null) {
+                if (full == null) {
+                    KxProfileLoader.request(account, userId);
+                }
                 return NONE;
             }
-            if (full.about == null) {
+            if (about.isEmpty()) {
                 return NONE;
             }
             synchronized (cache) {
                 final Object[] cached = cache.get(userId);
-                if (cached != null && cached[0] == full.about) {
+                if (cached != null && cached[0] == about) {
                     return (int[]) cached[1];
                 }
-                final int frame = KxPublicStyle.decodeByteAt(full.about, 2);
-                final int banner = KxPublicStyle.decodeByteAt(full.about, 3);
-                final int effect = KxPublicStyle.decodeByteAt(full.about, 4);
-                final int nameplate = KxPublicStyle.decodeByteAt(full.about, 5);
+                final int frame = KxPublicStyle.decodeByteAt(about, 2);
+                final int banner = KxPublicStyle.decodeByteAt(about, 3);
+                final int effect = KxPublicStyle.decodeByteAt(about, 4);
+                final int nameplate = KxPublicStyle.decodeByteAt(about, 5);
                 final int[] d = {validFrame(frame) ? frame : 0, validBanner(banner) ? banner : 0, validEffect(effect) ? effect : 0, validNameplate(nameplate) ? nameplate : 0};
-                cache.put(userId, new Object[]{full.about, d});
+                cache.put(userId, new Object[]{about, d});
                 return d;
             }
         } catch (Exception e) {
             return NONE;
         }
-    }
-
-    // ---- loading other people's profiles, a few at a time ----
-
-    private static final HashSet<Long> requested = new HashSet<>();
-    private static final java.util.ArrayDeque<long[]> queue = new java.util.ArrayDeque<>();
-    private static boolean queueRunning;
-    private static boolean refreshPosted;
-
-    /** A user's full profile (with the bio) is not loaded yet: ask for it once per app run, spaced out. */
-    private static void requestFull(int account, long userId) {
-        synchronized (requested) {
-            if (!requested.add(userId) || requested.size() > 2000) {
-                return;
-            }
-            queue.add(new long[]{account, userId});
-        }
-        AndroidUtilities.runOnUIThread(KxDecor::pump);
-    }
-
-    private static void pump() {
-        if (queueRunning) {
-            return;
-        }
-        final long[] next;
-        synchronized (requested) {
-            next = queue.poll();
-        }
-        if (next == null) {
-            return;
-        }
-        queueRunning = true;
-        final int account = (int) next[0];
-        final TLRPC.User user = MessagesController.getInstance(account).getUser(next[1]);
-        if (user != null && !user.bot && !user.deleted) {
-            MessagesController.getInstance(account).loadFullUser(user, 0, false, full -> AndroidUtilities.runOnUIThread(() -> {
-                if (full != null && full.about != null && KxPublicStyle.hasMarker(full.about)) {
-                    postRefresh(account);
-                }
-            }));
-        }
-        AndroidUtilities.runOnUIThread(() -> {
-            queueRunning = false;
-            pump();
-        }, 350);
-    }
-
-    private static void postRefresh(int account) {
-        if (refreshPosted) {
-            return;
-        }
-        refreshPosted = true;
-        AndroidUtilities.runOnUIThread(() -> {
-            refreshPosted = false;
-            KxStyle.version++;
-            NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
-        }, 500);
     }
 
     // ---- drawing ----
@@ -377,9 +321,54 @@ public final class KxDecor {
             return;
         }
         final int frame = frameOf(account, userId);
-        if (frame != 0) {
+        if (frame != 0 && !drawCachedFrame(canvas, frame, cx, cy, radius, alpha)) {
             drawFrame(canvas, frame, cx, cy, radius, false, alpha, false);
         }
+    }
+
+    // ---- still frames as pictures ----
+
+    /** Decorations reach at most this many avatar radiuses from its center (the flames and the tips of the ears: 1.8). */
+    private static final float FRAME_REACH = 2f;
+    /** Pictures of the frames in lists, by frame and avatar size (about 230 KB for a chat's avatar on a dense screen). */
+    private static final android.util.LruCache<Long, android.graphics.Bitmap> framePictures = new android.util.LruCache<Long, android.graphics.Bitmap>(4 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(Long key, android.graphics.Bitmap value) {
+            return value.getByteCount();
+        }
+    };
+    /** How many times a frame was drawn at a size: a picture is made only for sizes that stay, not for an animation's. */
+    private static final android.util.LruCache<Long, Integer> frameUses = new android.util.LruCache<>(64);
+    private static final Paint picturePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    /**
+     * A still frame is up to a dozen gradients and paths; in a chat it is drawn for every sender on every frame of a
+     * scroll. So it is drawn once into a picture. Returns false when the caller has to draw it itself.
+     */
+    private static boolean drawCachedFrame(Canvas canvas, int frame, float cx, float cy, float radius, float alpha) {
+        if (!validFrame(frame) || radius <= 0 || alpha < 1f || Thread.currentThread() != android.os.Looper.getMainLooper().getThread()) {
+            return false;
+        }
+        final long key = ((long) frame << 32) | (Float.floatToIntBits(radius) & 0xFFFFFFFFL);
+        android.graphics.Bitmap picture = framePictures.get(key);
+        if (picture == null) {
+            final Integer uses = frameUses.get(key);
+            if (uses == null || uses < 3) {
+                frameUses.put(key, uses == null ? 1 : uses + 1);
+                return false;
+            }
+            final int half = (int) Math.ceil(radius * FRAME_REACH);
+            try {
+                picture = android.graphics.Bitmap.createBitmap(half * 2, half * 2, android.graphics.Bitmap.Config.ARGB_8888);
+            } catch (OutOfMemoryError e) {
+                return false;
+            }
+            drawFrame(new Canvas(picture), frame, half, half, radius, false, 1f, false);
+            picture.prepareToDraw();
+            framePictures.put(key, picture);
+        }
+        canvas.drawBitmap(picture, cx - picture.getWidth() / 2f, cy - picture.getHeight() / 2f, picturePaint);
+        return true;
     }
 
     /**
@@ -739,6 +728,9 @@ public final class KxDecor {
     // ---- nameplates ----
 
     private static final Paint plateFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.LinearGradient[] plateShaders = new android.graphics.LinearGradient[NAMEPLATES.length];
+    private static final float[] plateLefts = new float[NAMEPLATES.length];
+    private static final float[] plateRights = new float[NAMEPLATES.length];
 
     /** A user's nameplate across a row (a chat list cell): their gradient, fading out to the right. */
     public static void drawNameplateFor(Canvas canvas, int account, long userId, float left, float top, float right, float bottom) {
@@ -749,10 +741,16 @@ public final class KxDecor {
         if (!validNameplate(plate)) {
             return;
         }
-        final int[] c = NAMEPLATES[plate];
-        plateFill.setShader(new android.graphics.LinearGradient(left, 0, right, 0,
-                new int[]{(c[0] & 0x00FFFFFF) | 0x66000000, (c[1] & 0x00FFFFFF) | 0x33000000, c[1] & 0x00FFFFFF},
-                new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        // the rows are equally wide, so one gradient per nameplate serves the whole list
+        if (plateShaders[plate] == null || plateLefts[plate] != left || plateRights[plate] != right) {
+            final int[] c = NAMEPLATES[plate];
+            plateShaders[plate] = new android.graphics.LinearGradient(left, 0, right, 0,
+                    new int[]{(c[0] & 0x00FFFFFF) | 0x66000000, (c[1] & 0x00FFFFFF) | 0x33000000, c[1] & 0x00FFFFFF},
+                    new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+            plateLefts[plate] = left;
+            plateRights[plate] = right;
+        }
+        plateFill.setShader(plateShaders[plate]);
         canvas.drawRect(left, top, right, bottom, plateFill);
     }
 
