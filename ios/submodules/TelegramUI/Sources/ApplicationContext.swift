@@ -525,7 +525,12 @@ final class AuthorizedApplicationContext {
                     // the background (after leaving it, while music plays, in a background refresh) becomes a notification here.
                     let isLocked: Signal<Bool, NoError>
                     if let appLockContext = strongSelf.context.sharedContext.appLockContext as? AppLockContextImpl {
-                        isLocked = appLockContext.isCurrentlyLocked |> take(1)
+                        isLocked = appLockContext.isCurrentlyLocked
+                        |> take(1)
+                        |> deliverOnMainQueue
+                        |> map { locked -> Bool in
+                            return locked || appLockContext.isLockedByNow
+                        }
                     } else {
                         isLocked = .single(false)
                     }

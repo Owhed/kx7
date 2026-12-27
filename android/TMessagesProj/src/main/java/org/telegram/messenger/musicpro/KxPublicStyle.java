@@ -317,7 +317,7 @@ public final class KxPublicStyle {
         return prefs().getInt(KEY_COLOR, -1);
     }
 
-    private static final java.util.HashMap<Long, Object[]> colorCache = new java.util.HashMap<>();
+    private static final android.util.LruCache<Long, Object[]> colorCache = new android.util.LruCache<>(2000);
 
     /**
      * The profile color kx7 shows for a user: your own choice for yourself, the one hidden in a kx7 user's bio for
@@ -339,19 +339,25 @@ public final class KxPublicStyle {
                 if (full == null || full.about == null) {
                     continue;
                 }
-                synchronized (colorCache) {
-                    final Object[] cached = colorCache.get(userId);
-                    if (cached != null && cached[0] == full.about) {
-                        return (Integer) cached[1];
-                    }
-                    final int color = decodeColor(full.about);
-                    colorCache.put(userId, new Object[]{full.about, color});
-                    return color;
-                }
+                return colorIn(userId, full.about);
+            }
+            final String about = KxProfileLoader.about(userId);
+            if (!TextUtils.isEmpty(about)) {
+                return colorIn(userId, about);
             }
         } catch (Exception ignore) {
         }
         return -1;
+    }
+
+    private static int colorIn(long userId, String about) {
+        final Object[] cached = colorCache.get(userId);
+        if (cached != null && cached[0] == about) {
+            return (Integer) cached[1];
+        }
+        final int color = decodeColor(about);
+        colorCache.put(userId, new Object[]{about, color});
+        return color;
     }
 
     /**

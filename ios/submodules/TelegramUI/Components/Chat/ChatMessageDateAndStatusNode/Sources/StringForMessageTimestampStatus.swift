@@ -163,7 +163,9 @@ public func stringForMessageTimestampStatus(
         timestamp = orignalDate
     }
     
-    var dateText = stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)
+    // kx7: "Seconds in message time" (kx7 Settings > Layout)
+    let withSeconds = UserDefaults.standard.bool(forKey: "kx7.messageSeconds")
+    var dateText = stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat, withSeconds: withSeconds)
     if timestamp == scheduleWhenOnlineTimestamp {
         dateText = "         "
     }

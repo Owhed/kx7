@@ -34,16 +34,28 @@ public enum KxDecor {
         [0xFF0000, 0xFF7300, 0x7A0000, 0xFF0000],
         [0xFFB5E8, 0xB5DEFF, 0xC5FFB5, 0xFFF5B5, 0xFFB5E8],
         [0x000000, 0x434343, 0x000000, 0x8E8E8E, 0x000000],
+        // kx7 1.5: the shapes above in other colors, then plain rings
+        [0x80D8FF, 0xFFFFFF, 0x4FC3F7, 0x80D8FF],
+        [0x2B2D31, 0x5C5F66, 0x111214, 0x2B2D31],
+        [0xFF80AB, 0xFFD1E6, 0xFF80AB],
+        [0x4A148C, 0xE040FB, 0x12005E, 0x4A148C],
+        [0xFFC107, 0xFFF8E1, 0xFFC107],
+        [0x2979FF, 0x80F0FF, 0x00B0FF, 0x2979FF],
+        [0xAA00FF, 0xEA80FC, 0x7C4DFF, 0xAA00FF],
+        [0x43E97B, 0xE0FFF4, 0x38F9D7, 0x43E97B],
+        [0xFF5F6D, 0xFFC371, 0xD9488B, 0xFF5F6D],
+        [0x3A1C71, 0xD76D77, 0x4CC9F0, 0x3A1C71],
     ]
 
     /// The shape a frame adds outside the ring: 0 none, 1 crown, 2 cat ears, 3 halo, 4 horns, 5 stars, 6 flames, 7 hearts.
-    static let ornaments: [Int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7]
+    static let ornaments: [Int] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7]
 
     /// Profile effects: an animation over the profile header. Index 0 is "none".
     public static let effectNames: [(String, String)] = [
         ("None", "Без эффекта"), ("Snow", "Снег"), ("Sparkles", "Искры"), ("Hearts", "Сердечки"),
         ("Confetti", "Конфетти"), ("Embers", "Угольки"), ("Petals", "Лепестки"), ("Bubbles", "Пузыри"),
         ("Music notes", "Ноты"), ("Fireflies", "Светлячки"), ("Rain", "Дождь"), ("Starry sky", "Звёздное небо"),
+        ("Autumn leaves", "Осенние листья"), ("Coins", "Монеты"), ("Matrix", "Матрица"), ("Meteors", "Метеоры"),
     ]
 
     /// Nameplates: a gradient behind the name in lists. Index 0 is "none".
@@ -52,6 +64,7 @@ public enum KxDecor {
         [0xEE0979, 0xFF6A00], [0x8E2DE2, 0x4A00E0], [0xF7971E, 0xFFD200], [0xFF9A9E, 0xFAD0C4],
         [0x00F5A0, 0x00D9F5], [0xFF2A6D, 0x05D9E8], [0xB76E79, 0xF7D1CD], [0x232526, 0x414345],
         [0xFC466B, 0x3F5EFB], [0xF953C6, 0xB91D73], [0x56AB2F, 0xA8E063], [0xDA4453, 0x89216B],
+        [0x0077B6, 0x90E0EF], [0xE11D48, 0xFDA4AF], [0x003B12, 0x39FF14], [0xB45309, 0xFCD34D], [0x7C3AED, 0xDDD6FE], [0x0072FF, 0x00F2FE], [0x3A1C71, 0xD76D77], [0x8E9EAB, 0xEEF2F3],
     ]
 
     public static let nameplateNames: [(String, String)] = [
@@ -59,6 +72,7 @@ public enum KxDecor {
         ("Lava", "Лава"), ("Galaxy", "Галактика"), ("Gold", "Золото"), ("Peach", "Персик"),
         ("Aurora", "Северное сияние"), ("Cyberpunk", "Киберпанк"), ("Rose", "Роза"), ("Midnight", "Полночь"),
         ("Neon", "Неон"), ("Candy", "Конфета"), ("Lime", "Лайм"), ("Wine", "Вино"),
+        ("Ocean", "Океан"), ("Cherry", "Вишня"), ("Matrix", "Матрица"), ("Honey", "Мёд"), ("Lavender", "Лаванда"), ("Electric", "Электрик"), ("Dusk", "Сумерки"), ("Silver", "Серебро"),
     ]
 
     /// The banner "your public photo" (kx7 for Android shows that photo; here the header takes dark colors).
@@ -89,6 +103,8 @@ public enum KxDecor {
         ("Stars", "Звёзды"), ("Flames", "Пламя"), ("Hearts", "Сердечки"),
         ("Aurora", "Северное сияние"), ("Cyberpunk", "Киберпанк"), ("Ocean", "Океан"), ("Lava", "Лава"),
         ("Pastel", "Пастель"), ("Shadow", "Тень"),
+        ("Ice crown", "Ледяная корона"), ("Black cat", "Чёрный кот"), ("Pink halo", "Розовый нимб"), ("Violet horns", "Фиолетовые рожки"), ("Golden stars", "Золотые звёзды"),
+        ("Blue flames", "Синее пламя"), ("Violet hearts", "Фиолетовые сердечки"), ("Mint", "Мята"), ("Sunset", "Закат"), ("Galaxy", "Галактика"),
     ]
 
     /// Profile backgrounds: edge, center and pattern colors of the profile header. Index 0 is "none".
@@ -113,6 +129,16 @@ public enum KxDecor {
         [0x3E2723, 0x8B5E3C, 0xE8CBA8],
         [0x2E1065, 0x7C3AED, 0xC4B5FD],
         [0x1A2E05, 0x65A30D, 0xD9F99D],
+        [0x4A0010, 0xE11D48, 0xFFB3C6],
+        [0x083344, 0x06B6D4, 0xA5F3FC],
+        [0x7C3A1D, 0xFB923C, 0xFFE4CC],
+        [0x0B1B4D, 0x2563EB, 0xBFDBFE],
+        [0x1E293B, 0x64748B, 0xCBD5E1],
+        [0x064E3B, 0x34D399, 0xD1FAE5],
+        [0x2E0249, 0x9333EA, 0xE9D5FF],
+        [0x1A0000, 0x991B1B, 0xFCA5A5],
+        [0x4C3D78, 0xB794F4, 0xEDE4FF],
+        [0x001A08, 0x0B7A2A, 0x39FF14],
     ]
 
     public static let bannerNames: [(String, String)] = [
@@ -121,6 +147,8 @@ public enum KxDecor {
         ("Midnight", "Полночь"), ("Ocean", "Океан"), ("Dusk", "Сумерки"),
         ("Aurora", "Северное сияние"), ("Cyberpunk", "Киберпанк"), ("Forest", "Лес"), ("Rose gold", "Розовое золото"),
         ("Arctic", "Арктика"), ("Berry", "Ягоды"), ("Coffee", "Кофе"), ("Amethyst", "Аметист"), ("Lime", "Лайм"),
+        ("Cherry", "Вишня"), ("Turquoise", "Бирюза"), ("Peach", "Персик"), ("Electric", "Электрик"), ("Steel", "Сталь"),
+        ("Mint", "Мята"), ("Grape", "Виноград"), ("Blood moon", "Кровавая луна"), ("Lavender", "Лаванда"), ("Matrix", "Матрица"),
     ]
 
     public static func isValidFrame(_ id: Int) -> Bool {
@@ -207,6 +235,32 @@ public enum KxDecor {
                 c.fillEllipse(in: CGRect(x: 6.0, y: 6.0, width: 4.0, height: 4.0))
             case 10:
                 c.fill(CGRect(x: 7.3, y: 1.0, width: 1.4, height: 14.0))
+            case 12:
+                let path = UIBezierPath()
+                path.move(to: CGPoint(x: 1.0, y: 8.0))
+                path.addQuadCurve(to: CGPoint(x: 15.0, y: 8.0), controlPoint: CGPoint(x: 8.0, y: 1.0))
+                path.addQuadCurve(to: CGPoint(x: 1.0, y: 8.0), controlPoint: CGPoint(x: 8.0, y: 15.0))
+                path.close()
+                c.addPath(path.cgPath)
+                c.fillPath()
+            case 13:
+                c.setFillColor(KxDecor.color(0xC9A227).cgColor)
+                c.fillEllipse(in: CGRect(x: 2.0, y: 2.0, width: 12.0, height: 12.0))
+                c.setFillColor(color.cgColor)
+                c.fillEllipse(in: CGRect(x: 4.0, y: 4.0, width: 8.0, height: 8.0))
+            case 14:
+                // half of the cells show a zero, the others a one: each tint draws its own digit
+                let digit = NSAttributedString(string: color == .white ? "1" : "0", attributes: [.font: UIFont.monospacedDigitSystemFont(ofSize: 13.0, weight: .bold), .foregroundColor: KxDecor.color(0x39FF14)])
+                digit.draw(at: CGPoint(x: 4.0, y: 0.0))
+            case 15:
+                // a streak with a bright head at its lower left end
+                c.setStrokeColor(color.withAlphaComponent(0.6).cgColor)
+                c.setLineWidth(1.0)
+                c.move(to: CGPoint(x: 3.0, y: 14.0))
+                c.addLine(to: CGPoint(x: 11.0, y: 1.0))
+                c.strokePath()
+                c.setFillColor(UIColor.white.cgColor)
+                c.fillEllipse(in: CGRect(x: 1.8, y: 12.6, width: 2.6, height: 2.6))
             default:
                 c.fillEllipse(in: CGRect(x: 4.0, y: 4.0, width: 8.0, height: 8.0))
             }
@@ -244,6 +298,10 @@ public enum KxDecor {
         case 9: palette = [color(0xE6FF5C), color(0xFFFFB0)]
         case 10: palette = [color(0xB3E5FC)]
         case 11: palette = [.white, color(0xBBDEFB)]
+        case 12: palette = [color(0xE65100), color(0xFFB300), color(0xBF360C), color(0x8D6E63)]
+        case 13: palette = [color(0xFFE082)]
+        case 14: palette = [.white, color(0x39FF14)]
+        case 15: palette = [color(0xBBDEFB)]
         default: palette = [color(0xFFB7C5), color(0xFF8FAB)]
         }
         layer.emitterCells = palette.map { tint in
@@ -298,7 +356,29 @@ public enum KxDecor {
                 cell.spin = 0.3
                 cell.spinRange = 0.8
             }
-            if effect == 4 || effect == 6 {
+            if effect == 14 {
+                // matrix: digits falling straight down
+                cell.velocity = 60.0
+                cell.velocityRange = 25.0
+                cell.emissionRange = 0.0
+                cell.lifetime = Float(size.height / 40.0)
+                cell.birthRate = 14.0
+                cell.scale = 0.75
+                cell.scaleRange = 0.1
+            }
+            if effect == 15 {
+                // meteors: a few fast streaks towards the lower left
+                cell.velocity = 210.0
+                cell.velocityRange = 60.0
+                cell.emissionLongitude = CGFloat.pi / 2.0 + 0.55
+                cell.emissionRange = 0.0
+                cell.lifetime = Float(size.height / 150.0) + 0.4
+                cell.birthRate = 2.5
+                cell.scale = 1.4
+                cell.scaleRange = 0.5
+                cell.alphaSpeed = -0.4
+            }
+            if effect == 4 || effect == 6 || effect == 12 {
                 cell.spin = 1.5
                 cell.spinRange = 3.0
             }
@@ -322,6 +402,8 @@ public final class KxFrameView: UIView {
     private let ornamentLayer = CAShapeLayer()
     private let ornamentDetail = CAShapeLayer()
     public private(set) var frameId: Int = 0
+    private var shownAvatarSize: CGFloat = 0.0
+    private var shownSize = CGSize()
 
     public override init(frame: CGRect) {
         super.init(frame: frame)
@@ -359,12 +441,19 @@ public final class KxFrameView: UIView {
 
     /// Shows the frame `id` (0 hides it) around an avatar of `avatarSize` centered in this view.
     public func update(frameId id: Int, avatarSize: CGFloat) {
+        let isSame = id == self.frameId && avatarSize == self.shownAvatarSize && self.bounds.size == self.shownSize
         self.frameId = id
         guard KxDecor.isValidFrame(id) else {
             self.isHidden = true
             return
         }
         self.isHidden = false
+        if isSame {
+            // a chat lays its avatars out again on every update: the paths and gradients are already there
+            return
+        }
+        self.shownAvatarSize = avatarSize
+        self.shownSize = self.bounds.size
         let colors = KxDecor.frames[id].map { KxDecor.color($0).cgColor }
         self.gradientLayer.colors = colors
         self.glowLayer.colors = colors

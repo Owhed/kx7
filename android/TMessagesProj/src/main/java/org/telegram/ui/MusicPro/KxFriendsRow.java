@@ -94,14 +94,23 @@ public class KxFriendsRow extends FrameLayout implements NotificationCenter.Noti
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        reloadLater.cancel();
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.dialogsNeedReload);
         NotificationCenter.getInstance(account).removeObserver(this, NotificationCenter.updateInterfaces);
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        reload();
+        final int mask = id == NotificationCenter.updateInterfaces && args.length > 0 && args[0] instanceof Integer ? (Integer) args[0] : 0;
+        if (mask != 0 && (mask & RELEVANT) == 0) {
+            return;
+        }
+        reloadLater.request();
     }
+
+    /** What the cards show: names, photos and online statuses. */
+    private static final int RELEVANT = MessagesController.UPDATE_MASK_NAME | MessagesController.UPDATE_MASK_AVATAR | MessagesController.UPDATE_MASK_STATUS;
+    private final org.telegram.messenger.musicpro.KxThrottle reloadLater = new org.telegram.messenger.musicpro.KxThrottle(this::reload, 500);
 
     @SuppressLint("NotifyDataSetChanged")
     private void reload() {

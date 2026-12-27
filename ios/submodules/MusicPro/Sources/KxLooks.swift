@@ -10,6 +10,8 @@ public extension KxTheme {
         ("Gold", "Золото"), ("Mono", "Моно"), ("Mint", "Мята"), ("Navy", "Тёмно-синий"),
         ("Cyberpunk", "Киберпанк"), ("Coffee", "Кофе"), ("Lavender", "Лаванда"), ("Lime", "Лайм"),
         ("Arctic", "Арктика"), ("Ruby", "Рубин"), ("Peach", "Персик"), ("Deep teal", "Морская глубина"),
+        ("Emerald", "Изумруд"), ("Grape", "Виноград"), ("Rose gold", "Розовое золото"), ("Blood moon", "Кровавая луна"), ("Bubblegum", "Жвачка"), ("Electric", "Электрик"),
+        ("Honey", "Мёд"), ("Steel", "Сталь"), ("Toxic", "Токсик"), ("Cherry", "Вишня"), ("Turquoise", "Бирюза"), ("Snow", "Снег"),
     ]
     /// 0 means Discord's own accent.
     static let lookAccents: [UInt32] = [
@@ -17,8 +19,9 @@ public extension KxTheme {
         0xFFEC4899, 0xFFA855F7, 0xFFEAB308, 0xFF9CA3AF, 0xFF14B8A6, 0xFF1E3A8A,
         0xFFFF2A6D, 0xFF8B5E3C, 0xFFB794F4, 0xFF84CC16,
         0xFF7DD3FC, 0xFFBE123C, 0xFFFB923C, 0xFF0F766E,
+        0xFF10B981, 0xFF7E22CE, 0xFFB76E79, 0xFF991B1B, 0xFFF472B6, 0xFF2563EB, 0xFFF59E0B, 0xFF64748B, 0xFF39FF14, 0xFFE11D48, 0xFF06B6D4, 0xFFFFFFFF,
     ]
-    static let lookBackgrounds: [Int] = [0, 1, 3, 2, 2, 3, 2, 3, 1, 1, 2, 3, 3, 2, 2, 1, 2, 1, 2, 3]
+    static let lookBackgrounds: [Int] = [0, 1, 3, 2, 2, 3, 2, 3, 1, 1, 2, 3, 3, 2, 2, 1, 2, 1, 2, 3, 3, 1, 2, 1, 3, 1, 2, 2, 1, 3, 3, 1]
 
     static func lookName(_ index: Int) -> String {
         return mpText(self.lookNames[index].0, self.lookNames[index].1)

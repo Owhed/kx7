@@ -202,16 +202,80 @@ public final class KxDiscord {
         prefs().edit().putInt("kx_rail_shape", value).apply();
     }
 
-    /** Corner radius in dp of a 48 dp icon for {@link #railShape()}. */
+    /** Corner radius in dp of a column icon for {@link #railShape()} and {@link #railSize()}. */
     public static int railRadius() {
+        final int size = railIconDp();
         switch (railShape()) {
             case 1:
-                return 16;
+                return size / 3;
             case 2:
-                return 6;
+                return size / 8;
             default:
-                return 24;
+                return size / 2;
         }
+    }
+
+    /** Size of the column's icons: 0 normal (48 dp), 1 small, 2 large. The column is as wide as they need. */
+    public static int railSize() {
+        return ApplicationLoader.applicationContext == null ? 0 : prefs().getInt("kx_rail_size", 0);
+    }
+
+    public static void setRailSize(int value) {
+        prefs().edit().putInt("kx_rail_size", value).apply();
+    }
+
+    /** Side of a column icon in dp. */
+    public static int railIconDp() {
+        switch (railSize()) {
+            case 1:
+                return 38;
+            case 2:
+                return 58;
+            default:
+                return 48;
+        }
+    }
+
+    public static String railSizeName(int value) {
+        switch (value) {
+            case 1:
+                return MusicProText.t("Small", "Маленькие");
+            case 2:
+                return MusicProText.t("Large", "Крупные");
+            default:
+                return MusicProText.t("Normal", "Обычные");
+        }
+    }
+
+    /** Avatars in the chat list and next to messages: 0 round, 1 rounded square, 2 square. */
+    public static int avatarShape() {
+        return ApplicationLoader.applicationContext == null ? 0 : prefs().getInt("kx_avatar_shape", 0);
+    }
+
+    public static void setAvatarShape(int value) {
+        prefs().edit().putInt("kx_avatar_shape", value).apply();
+    }
+
+    /**
+     * Whether an avatar takes the shape of {@link #avatarShape()}. People with a kx7 avatar frame stay round: the
+     * frame is a ring.
+     */
+    public static boolean shapedAvatar(int account, long dialogId) {
+        return avatarShape() != 0 && (dialogId <= 0 || KxDecor.frameOf(account, dialogId) == 0);
+    }
+
+    /** Corner radius in pixels of a shaped avatar of the given size. */
+    public static int shapedAvatarRadius(float size) {
+        return (int) (size * (avatarShape() == 2 ? 0.1f : 0.28f));
+    }
+
+    /** Seconds in the time of messages: 14:05:31. */
+    public static boolean messageSeconds() {
+        return ApplicationLoader.applicationContext != null && prefs().getBoolean("kx_message_seconds", false);
+    }
+
+    public static void setMessageSeconds(boolean value) {
+        prefs().edit().putBoolean("kx_message_seconds", value).apply();
     }
 
     public static String railShapeName(int value) {

@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UIKit
 
 /// "When they were here": when your chat partners were online, written down on this phone as Telegram reports their
 /// status (the app fills it in from the chat list). Kept 30 days in Application Support/MusicPro/presence.json.
@@ -23,6 +24,22 @@ public final class KxPresenceStore: @unchecked Sendable {
     private let queue = DispatchQueue(label: "KxPresenceStore")
     private var sessions: [Session]?
     private static let keepSeconds: Double = 30 * 24 * 60 * 60
+    /// The whole history is one file read into memory, so it must stay small on any account.
+    private static let maxSessions = 20000
+    /// Changes not written yet (on `queue`).
+    private var saveScheduled = false
+
+    private init() {
+        // iOS may end the app any time after it leaves the screen
+        let _ = NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: nil, using: { [weak self] _ in
+            guard let self else {
+                return
+            }
+            self.queue.sync {
+                self.saveIfNeeded()
+            }
+        })
+    }
 
     private var fileURL: URL? {
         guard let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
@@ -41,8 +58,29 @@ public final class KxPresenceStore: @unchecked Sendable {
         }
         let cutoff = Date().timeIntervalSince1970 - KxPresenceStore.keepSeconds
         result.removeAll(where: { $0.start < cutoff })
+        if result.count > KxPresenceStore.maxSessions {
+            result.removeFirst(result.count - KxPresenceStore.maxSessions)
+        }
         self.sessions = result
         return result
+    }
+
+    /// Writes the file at most every 15 seconds: each write encodes the whole history.
+    private func scheduleSave() {
+        if self.saveScheduled {
+            return
+        }
+        self.saveScheduled = true
+        self.queue.asyncAfter(deadline: .now() + 15.0) {
+            self.saveIfNeeded()
+        }
+    }
+
+    private func saveIfNeeded() {
+        if self.saveScheduled {
+            self.saveScheduled = false
+            self.save()
+        }
     }
 
     private func save() {
@@ -63,10 +101,13 @@ public final class KxPresenceStore: @unchecked Sendable {
 
     public func add(owner: Int64, peer: Int64, name: String, start: Double, end: Double, read: Bool = false) {
         self.queue.async {
-            var sessions = self.loaded()
-            sessions.append(Session(owner: owner, peer: peer, name: name, start: start, end: max(start, end), type: read ? 2 : 1))
-            self.sessions = sessions
-            self.save()
+            let _ = self.loaded()
+            // in place: a local copy would duplicate the whole history on every event
+            self.sessions?.append(Session(owner: owner, peer: peer, name: name, start: start, end: max(start, end), type: read ? 2 : 1))
+            if let count = self.sessions?.count, count > KxPresenceStore.maxSessions + 1000 {
+                self.sessions?.removeFirst(count - KxPresenceStore.maxSessions)
+            }
+            self.scheduleSave()
         }
     }
 

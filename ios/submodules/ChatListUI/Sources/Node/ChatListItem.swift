@@ -2312,7 +2312,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
             } else if isForumAvatar {
                 avatarClipStyle = .roundedRect
             } else {
-                avatarClipStyle = .round
+                avatarClipStyle = kxAvatarClipStyle(.round)
             }
 
             if item.useCommunityViewLayout {

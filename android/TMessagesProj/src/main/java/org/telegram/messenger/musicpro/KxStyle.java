@@ -46,6 +46,14 @@ public final class KxStyle {
             {"Sakura", "Сакура"},
             {"Toxic", "Токсик"},
             {"Royal", "Королевский"},
+            {"Lavender", "Лаванда"},
+            {"Mint", "Мята"},
+            {"Galaxy", "Галактика"},
+            {"Cotton candy", "Сладкая вата"},
+            {"Blood moon", "Кровавая луна"},
+            {"Electric", "Электрик"},
+            {"Chrome", "Хром"},
+            {"Peach", "Персик"},
     };
     private static final int[][] GRADIENTS = {
             null,
@@ -61,6 +69,14 @@ public final class KxStyle {
             {0xFFFFB7C5, 0xFFFF6F91},
             {0xFF39FF14, 0xFFB8FF00},
             {0xFF7F00FF, 0xFFE100FF, 0xFFFFD700},
+            {0xFFC471F5, 0xFFFA71CD},
+            {0xFF43E97B, 0xFF38F9D7},
+            {0xFF3A1C71, 0xFFD76D77, 0xFFFFAF7B},
+            {0xFFFF9FF3, 0xFF74B9FF},
+            {0xFF8E0E00, 0xFFFF4B2B},
+            {0xFF0072FF, 0xFF00F2FE},
+            {0xFF8E9EAB, 0xFFFFFFFF, 0xFF8E9EAB},
+            {0xFFFFECD2, 0xFFFC8F6A},
     };
 
     /** Four-color chat wallpapers, opened in Telegram's own preview where they are applied. */
@@ -77,6 +93,14 @@ public final class KxStyle {
             {"Cyberpunk", "Киберпанк"},
             {"Peach", "Персик"},
             {"Deep space", "Космос"},
+            {"Lavender", "Лаванда"},
+            {"Cherry", "Вишня"},
+            {"Coffee", "Кофе"},
+            {"Turquoise", "Бирюза"},
+            {"Graphite", "Графит"},
+            {"Cotton candy", "Сладкая вата"},
+            {"Autumn", "Осень"},
+            {"Northern night", "Северная ночь"},
     };
     public static final int[][] WALLPAPERS = {
             {0xFFFF5F6D, 0xFFFFC371, 0xFFFF8A65, 0xFFD9488B},
@@ -91,6 +115,14 @@ public final class KxStyle {
             {0xFF1A0033, 0xFFFF2A6D, 0xFF05D9E8, 0xFF7B2CBF},
             {0xFFFFDAB9, 0xFFFFB38A, 0xFFFFCBA4, 0xFFFF9A76},
             {0xFF000814, 0xFF001D3D, 0xFF3C096C, 0xFF10002B},
+            {0xFFE0C3FC, 0xFF8EC5FC, 0xFFC2B2F0, 0xFFF3D9FA},
+            {0xFF4A0010, 0xFFE11D48, 0xFF7F1D3A, 0xFFFB7185},
+            {0xFF3E2723, 0xFF6D4C41, 0xFF8B5E3C, 0xFF4E342E},
+            {0xFF083344, 0xFF06B6D4, 0xFF0E7490, 0xFF67E8F9},
+            {0xFF1A1A1E, 0xFF2B2D31, 0xFF232428, 0xFF3A3C42},
+            {0xFFFF9FF3, 0xFF74B9FF, 0xFFFDCBF1, 0xFFA1C4FD},
+            {0xFF7C2D12, 0xFFEA580C, 0xFFB45309, 0xFFFBBF24},
+            {0xFF021B2B, 0xFF065F46, 0xFF134E4A, 0xFF1E3A8A},
     };
 
     private static final String PREFS = "musicpro";
@@ -145,6 +177,7 @@ public final class KxStyle {
     public static final String[][] FONT_NAMES = {
             {"Bold", "Жирный"}, {"Serif", "С засечками"}, {"Monospace", "Моноширинный"},
             {"Condensed", "Узкий"}, {"Italic", "Курсив"}, {"Thin", "Тонкий"},
+            {"Extra bold", "Очень жирный"}, {"Handwritten", "Рукописный"}, {"Playful", "Игривый"}, {"Small caps", "Капитель"},
     };
 
     public static int titleFont() {
@@ -173,6 +206,14 @@ public final class KxStyle {
                 return android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD_ITALIC);
             case 5:
                 return android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL);
+            case 6:
+                return android.graphics.Typeface.create("sans-serif-black", android.graphics.Typeface.NORMAL);
+            case 7:
+                return android.graphics.Typeface.create("cursive", android.graphics.Typeface.BOLD);
+            case 8:
+                return android.graphics.Typeface.create("casual", android.graphics.Typeface.BOLD);
+            case 9:
+                return android.graphics.Typeface.create("sans-serif-smallcaps", android.graphics.Typeface.BOLD);
             default:
                 return AndroidUtilities.bold();
         }

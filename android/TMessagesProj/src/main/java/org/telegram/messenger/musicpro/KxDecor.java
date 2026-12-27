@@ -8,12 +8,10 @@ import android.graphics.SweepGradient;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.HashMap;
-import java.util.HashSet;
 
 /**
  * kx7's Discord-like profile decorations that other kx7 users see: an avatar frame (like Discord's avatar decorations)
@@ -56,11 +54,23 @@ public final class KxDecor {
             {0xFFFF0000, 0xFFFF7300, 0xFF7A0000, 0xFFFF0000},          // 21 lava
             {0xFFFFB5E8, 0xFFB5DEFF, 0xFFC5FFB5, 0xFFFFF5B5, 0xFFFFB5E8}, // 22 pastel
             {0xFF000000, 0xFF434343, 0xFF000000, 0xFF8E8E8E, 0xFF000000}, // 23 shadow
+            // kx7 1.5: the shapes above in other colors, then plain rings
+            {0xFF80D8FF, 0xFFFFFFFF, 0xFF4FC3F7, 0xFF80D8FF},
+            {0xFF2B2D31, 0xFF5C5F66, 0xFF111214, 0xFF2B2D31},
+            {0xFFFF80AB, 0xFFFFD1E6, 0xFFFF80AB},
+            {0xFF4A148C, 0xFFE040FB, 0xFF12005E, 0xFF4A148C},
+            {0xFFFFC107, 0xFFFFF8E1, 0xFFFFC107},
+            {0xFF2979FF, 0xFF80F0FF, 0xFF00B0FF, 0xFF2979FF},
+            {0xFFAA00FF, 0xFFEA80FC, 0xFF7C4DFF, 0xFFAA00FF},
+            {0xFF43E97B, 0xFFE0FFF4, 0xFF38F9D7, 0xFF43E97B},
+            {0xFFFF5F6D, 0xFFFFC371, 0xFFD9488B, 0xFFFF5F6D},
+            {0xFF3A1C71, 0xFFD76D77, 0xFF4CC9F0, 0xFF3A1C71},
     };
 
     /** The shape a frame adds outside the ring (0 = ring only). */
     private static final int ORN_NONE = 0, ORN_CROWN = 1, ORN_EARS = 2, ORN_HALO = 3, ORN_HORNS = 4, ORN_STARS = 5, ORN_FLAMES = 6, ORN_HEARTS = 7;
-    private static final int[] ORNAMENTS = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ORN_CROWN, ORN_EARS, ORN_HALO, ORN_HORNS, ORN_STARS, ORN_FLAMES, ORN_HEARTS};
+    private static final int[] ORNAMENTS = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ORN_CROWN, ORN_EARS, ORN_HALO, ORN_HORNS, ORN_STARS, ORN_FLAMES, ORN_HEARTS,
+            0, 0, 0, 0, 0, 0, ORN_CROWN, ORN_EARS, ORN_HALO, ORN_HORNS, ORN_STARS, ORN_FLAMES, ORN_HEARTS};
 
     public static final String[][] FRAME_NAMES = {
             {"None", "Без рамки"},
@@ -87,6 +97,16 @@ public final class KxDecor {
             {"Lava", "Лава"},
             {"Pastel", "Пастель"},
             {"Shadow", "Тень"},
+            {"Ice crown", "Ледяная корона"},
+            {"Black cat", "Чёрный кот"},
+            {"Pink halo", "Розовый нимб"},
+            {"Violet horns", "Фиолетовые рожки"},
+            {"Golden stars", "Золотые звёзды"},
+            {"Blue flames", "Синее пламя"},
+            {"Violet hearts", "Фиолетовые сердечки"},
+            {"Mint", "Мята"},
+            {"Sunset", "Закат"},
+            {"Galaxy", "Галактика"},
     };
 
     /** Profile backgrounds: {edge, center, pattern} of the profile header. Index 0 is "none". */
@@ -111,6 +131,16 @@ public final class KxDecor {
             {0xFF3E2723, 0xFF8B5E3C, 0xFFE8CBA8},   // 17 coffee
             {0xFF2E1065, 0xFF7C3AED, 0xFFC4B5FD},   // 18 amethyst
             {0xFF1A2E05, 0xFF65A30D, 0xFFD9F99D},   // 19 lime
+            {0xFF4A0010, 0xFFE11D48, 0xFFFFB3C6},
+            {0xFF083344, 0xFF06B6D4, 0xFFA5F3FC},
+            {0xFF7C3A1D, 0xFFFB923C, 0xFFFFE4CC},
+            {0xFF0B1B4D, 0xFF2563EB, 0xFFBFDBFE},
+            {0xFF1E293B, 0xFF64748B, 0xFFCBD5E1},
+            {0xFF064E3B, 0xFF34D399, 0xFFD1FAE5},
+            {0xFF2E0249, 0xFF9333EA, 0xFFE9D5FF},
+            {0xFF1A0000, 0xFF991B1B, 0xFFFCA5A5},
+            {0xFF4C3D78, 0xFFB794F4, 0xFFEDE4FF},
+            {0xFF001A08, 0xFF0B7A2A, 0xFF39FF14},
     };
 
     public static final String[][] BANNER_NAMES = {
@@ -134,6 +164,16 @@ public final class KxDecor {
             {"Coffee", "Кофе"},
             {"Amethyst", "Аметист"},
             {"Lime", "Лайм"},
+            {"Cherry", "Вишня"},
+            {"Turquoise", "Бирюза"},
+            {"Peach", "Персик"},
+            {"Electric", "Электрик"},
+            {"Steel", "Сталь"},
+            {"Mint", "Мята"},
+            {"Grape", "Виноград"},
+            {"Blood moon", "Кровавая луна"},
+            {"Lavender", "Лаванда"},
+            {"Matrix", "Матрица"},
     };
 
     /** Profile effects: an animation over the profile header. Index 0 is "none". */
@@ -150,6 +190,10 @@ public final class KxDecor {
             {"Fireflies", "Светлячки"},
             {"Rain", "Дождь"},
             {"Starry sky", "Звёздное небо"},
+            {"Autumn leaves", "Осенние листья"},
+            {"Coins", "Монеты"},
+            {"Matrix", "Матрица"},
+            {"Meteors", "Метеоры"},
     };
 
     /** Nameplates: a gradient behind your name in chat lists. Index 0 is "none". */
@@ -171,6 +215,14 @@ public final class KxDecor {
             {0xFFF953C6, 0xFFB91D73},
             {0xFF56AB2F, 0xFFA8E063},
             {0xFFDA4453, 0xFF89216B},
+            {0xFF0077B6, 0xFF90E0EF},
+            {0xFFE11D48, 0xFFFDA4AF},
+            {0xFF003B12, 0xFF39FF14},
+            {0xFFB45309, 0xFFFCD34D},
+            {0xFF7C3AED, 0xFFDDD6FE},
+            {0xFF0072FF, 0xFF00F2FE},
+            {0xFF3A1C71, 0xFFD76D77},
+            {0xFF8E9EAB, 0xFFEEF2F3},
     };
 
     public static final String[][] NAMEPLATE_NAMES = {
@@ -191,6 +243,14 @@ public final class KxDecor {
             {"Candy", "Конфета"},
             {"Lime", "Лайм"},
             {"Wine", "Вино"},
+            {"Ocean", "Океан"},
+            {"Cherry", "Вишня"},
+            {"Matrix", "Матрица"},
+            {"Honey", "Мёд"},
+            {"Lavender", "Лаванда"},
+            {"Electric", "Электрик"},
+            {"Dusk", "Сумерки"},
+            {"Silver", "Серебро"},
     };
 
     /** The profile background "your public photo": the photo Telegram shows as the public profile photo. */
@@ -237,7 +297,7 @@ public final class KxDecor {
 
     // ---- who has what ----
 
-    private static final HashMap<Long, Object[]> cache = new HashMap<>();
+    private static final android.util.LruCache<Long, Object[]> cache = new android.util.LruCache<>(2000);
 
     /** The avatar frame kx7 shows for a user (0 = none): yours for any of your accounts, else from their bio. */
     public static int frameOf(int account, long userId) {
@@ -275,86 +335,32 @@ public final class KxDecor {
                 }
             }
             final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
-            if (full == null) {
-                requestFull(account, userId);
+            final String about = full != null ? full.about : KxProfileLoader.about(userId);
+            if (about == null) {
+                if (full == null) {
+                    KxProfileLoader.request(account, userId);
+                }
                 return NONE;
             }
-            if (full.about == null) {
+            if (about.isEmpty()) {
                 return NONE;
             }
             synchronized (cache) {
                 final Object[] cached = cache.get(userId);
-                if (cached != null && cached[0] == full.about) {
+                if (cached != null && cached[0] == about) {
                     return (int[]) cached[1];
                 }
-                final int frame = KxPublicStyle.decodeByteAt(full.about, 2);
-                final int banner = KxPublicStyle.decodeByteAt(full.about, 3);
-                final int effect = KxPublicStyle.decodeByteAt(full.about, 4);
-                final int nameplate = KxPublicStyle.decodeByteAt(full.about, 5);
+                final int frame = KxPublicStyle.decodeByteAt(about, 2);
+                final int banner = KxPublicStyle.decodeByteAt(about, 3);
+                final int effect = KxPublicStyle.decodeByteAt(about, 4);
+                final int nameplate = KxPublicStyle.decodeByteAt(about, 5);
                 final int[] d = {validFrame(frame) ? frame : 0, validBanner(banner) ? banner : 0, validEffect(effect) ? effect : 0, validNameplate(nameplate) ? nameplate : 0};
-                cache.put(userId, new Object[]{full.about, d});
+                cache.put(userId, new Object[]{about, d});
                 return d;
             }
         } catch (Exception e) {
             return NONE;
         }
-    }
-
-    // ---- loading other people's profiles, a few at a time ----
-
-    private static final HashSet<Long> requested = new HashSet<>();
-    private static final java.util.ArrayDeque<long[]> queue = new java.util.ArrayDeque<>();
-    private static boolean queueRunning;
-    private static boolean refreshPosted;
-
-    /** A user's full profile (with the bio) is not loaded yet: ask for it once per app run, spaced out. */
-    private static void requestFull(int account, long userId) {
-        synchronized (requested) {
-            if (!requested.add(userId) || requested.size() > 2000) {
-                return;
-            }
-            queue.add(new long[]{account, userId});
-        }
-        AndroidUtilities.runOnUIThread(KxDecor::pump);
-    }
-
-    private static void pump() {
-        if (queueRunning) {
-            return;
-        }
-        final long[] next;
-        synchronized (requested) {
-            next = queue.poll();
-        }
-        if (next == null) {
-            return;
-        }
-        queueRunning = true;
-        final int account = (int) next[0];
-        final TLRPC.User user = MessagesController.getInstance(account).getUser(next[1]);
-        if (user != null && !user.bot && !user.deleted) {
-            MessagesController.getInstance(account).loadFullUser(user, 0, false, full -> AndroidUtilities.runOnUIThread(() -> {
-                if (full != null && full.about != null && KxPublicStyle.hasMarker(full.about)) {
-                    postRefresh(account);
-                }
-            }));
-        }
-        AndroidUtilities.runOnUIThread(() -> {
-            queueRunning = false;
-            pump();
-        }, 350);
-    }
-
-    private static void postRefresh(int account) {
-        if (refreshPosted) {
-            return;
-        }
-        refreshPosted = true;
-        AndroidUtilities.runOnUIThread(() -> {
-            refreshPosted = false;
-            KxStyle.version++;
-            NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateInterfaces, MessagesController.UPDATE_MASK_AVATAR);
-        }, 500);
     }
 
     // ---- drawing ----
@@ -377,9 +383,54 @@ public final class KxDecor {
             return;
         }
         final int frame = frameOf(account, userId);
-        if (frame != 0) {
+        if (frame != 0 && !drawCachedFrame(canvas, frame, cx, cy, radius, alpha)) {
             drawFrame(canvas, frame, cx, cy, radius, false, alpha, false);
         }
+    }
+
+    // ---- still frames as pictures ----
+
+    /** Decorations reach at most this many avatar radiuses from its center (the flames and the tips of the ears: 1.8). */
+    private static final float FRAME_REACH = 2f;
+    /** Pictures of the frames in lists, by frame and avatar size (about 230 KB for a chat's avatar on a dense screen). */
+    private static final android.util.LruCache<Long, android.graphics.Bitmap> framePictures = new android.util.LruCache<Long, android.graphics.Bitmap>(4 * 1024 * 1024) {
+        @Override
+        protected int sizeOf(Long key, android.graphics.Bitmap value) {
+            return value.getByteCount();
+        }
+    };
+    /** How many times a frame was drawn at a size: a picture is made only for sizes that stay, not for an animation's. */
+    private static final android.util.LruCache<Long, Integer> frameUses = new android.util.LruCache<>(64);
+    private static final Paint picturePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+
+    /**
+     * A still frame is up to a dozen gradients and paths; in a chat it is drawn for every sender on every frame of a
+     * scroll. So it is drawn once into a picture. Returns false when the caller has to draw it itself.
+     */
+    private static boolean drawCachedFrame(Canvas canvas, int frame, float cx, float cy, float radius, float alpha) {
+        if (!validFrame(frame) || radius <= 0 || alpha < 1f || Thread.currentThread() != android.os.Looper.getMainLooper().getThread()) {
+            return false;
+        }
+        final long key = ((long) frame << 32) | (Float.floatToIntBits(radius) & 0xFFFFFFFFL);
+        android.graphics.Bitmap picture = framePictures.get(key);
+        if (picture == null) {
+            final Integer uses = frameUses.get(key);
+            if (uses == null || uses < 3) {
+                frameUses.put(key, uses == null ? 1 : uses + 1);
+                return false;
+            }
+            final int half = (int) Math.ceil(radius * FRAME_REACH);
+            try {
+                picture = android.graphics.Bitmap.createBitmap(half * 2, half * 2, android.graphics.Bitmap.Config.ARGB_8888);
+            } catch (OutOfMemoryError e) {
+                return false;
+            }
+            drawFrame(new Canvas(picture), frame, half, half, radius, false, 1f, false);
+            picture.prepareToDraw();
+            framePictures.put(key, picture);
+        }
+        canvas.drawBitmap(picture, cx - picture.getWidth() / 2f, cy - picture.getHeight() / 2f, picturePaint);
+        return true;
     }
 
     /**
@@ -726,6 +777,70 @@ public final class KxDecor {
                     }
                     break;
                 }
+                case 12: { // autumn leaves: pointed leaves that sway and turn as they fall
+                    final int[] cs = {0xFFE65100, 0xFFFFB300, 0xFFBF360C, 0xFF8D6E63};
+                    final float s = (4 + r2 * 3) * unit;
+                    canvas.save();
+                    canvas.rotate((float) Math.sin(time * (0.8f + r1) + i) * 60 + i * 47, x, y);
+                    path.reset();
+                    path.moveTo(x - s, y);
+                    path.quadTo(x, y - s * 0.9f, x + s, y);
+                    path.quadTo(x, y + s * 0.9f, x - s, y);
+                    path.close();
+                    ornFill.setShader(null);
+                    ornFill.setColor(cs[i % cs.length]);
+                    ornFill.setAlpha((int) (225 * fade));
+                    canvas.drawPath(path, ornFill);
+                    canvas.restore();
+                    break;
+                }
+                case 13: { // coins: gold discs that flip as they fall
+                    final float r = (3.5f + r2 * 2.5f) * unit;
+                    final float flip = Math.max(0.15f, Math.abs((float) Math.cos(time * (2f + r1 * 2f) + i)));
+                    ornFill.setShader(null);
+                    ornFill.setColor(0xFFC9A227);
+                    ornFill.setAlpha((int) (235 * fade));
+                    canvas.drawOval(x - r * flip, y - r, x + r * flip, y + r, ornFill);
+                    ornFill.setColor(0xFFFFE082);
+                    ornFill.setAlpha((int) (235 * fade));
+                    canvas.drawOval(x - r * flip * 0.68f, y - r * 0.68f, x + r * flip * 0.68f, y + r * 0.68f, ornFill);
+                    break;
+                }
+                case 14: { // matrix: short green columns of digits falling straight down
+                    final float mp = frac(r1 + time * (0.12f + r2 * 0.14f));
+                    final float my = mp * (h + 60 * unit) - 10 * unit;
+                    notePaint.setTextSize(11 * unit);
+                    for (int k = 0; k < 4; k++) {
+                        final int digit = (int) (time * 3 + i * 7 + k * 5) & 1;
+                        notePaint.setColor(k == 0 ? 0xFFD9FFD0 : 0xFF39FF14);
+                        notePaint.setAlpha(210 - k * 52);
+                        canvas.drawText(digit == 0 ? "0" : "1", r3 * w, my - k * 12 * unit, notePaint);
+                    }
+                    break;
+                }
+                case 15: { // meteors: a few bright streaks crossing the sky, with pauses between them
+                    if (i >= 9) {
+                        break;
+                    }
+                    final float mp = frac(r1 + time * (0.18f + r2 * 0.12f)) * 2.2f;
+                    if (mp > 1f) {
+                        break;
+                    }
+                    final float mx = r3 * w * 1.3f - mp * w * 0.5f;
+                    final float my = mp * h * 1.1f - 10 * unit;
+                    final float len = (16 + r2 * 14) * unit;
+                    ornStroke.setShader(null);
+                    ornStroke.setStyle(Paint.Style.STROKE);
+                    ornStroke.setStrokeWidth(1.4f * unit);
+                    ornStroke.setColor(0xFFBBDEFB);
+                    ornStroke.setAlpha((int) (150 * (1f - mp)));
+                    canvas.drawLine(mx, my, mx + len * 0.6f, my - len, ornStroke);
+                    ornFill.setShader(null);
+                    ornFill.setColor(0xFFFFFFFF);
+                    ornFill.setAlpha((int) (240 * (1f - mp)));
+                    canvas.drawCircle(mx, my, 1.6f * unit, ornFill);
+                    break;
+                }
             }
         }
     }
@@ -739,6 +854,9 @@ public final class KxDecor {
     // ---- nameplates ----
 
     private static final Paint plateFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final android.graphics.LinearGradient[] plateShaders = new android.graphics.LinearGradient[NAMEPLATES.length];
+    private static final float[] plateLefts = new float[NAMEPLATES.length];
+    private static final float[] plateRights = new float[NAMEPLATES.length];
 
     /** A user's nameplate across a row (a chat list cell): their gradient, fading out to the right. */
     public static void drawNameplateFor(Canvas canvas, int account, long userId, float left, float top, float right, float bottom) {
@@ -749,10 +867,16 @@ public final class KxDecor {
         if (!validNameplate(plate)) {
             return;
         }
-        final int[] c = NAMEPLATES[plate];
-        plateFill.setShader(new android.graphics.LinearGradient(left, 0, right, 0,
-                new int[]{(c[0] & 0x00FFFFFF) | 0x66000000, (c[1] & 0x00FFFFFF) | 0x33000000, c[1] & 0x00FFFFFF},
-                new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP));
+        // the rows are equally wide, so one gradient per nameplate serves the whole list
+        if (plateShaders[plate] == null || plateLefts[plate] != left || plateRights[plate] != right) {
+            final int[] c = NAMEPLATES[plate];
+            plateShaders[plate] = new android.graphics.LinearGradient(left, 0, right, 0,
+                    new int[]{(c[0] & 0x00FFFFFF) | 0x66000000, (c[1] & 0x00FFFFFF) | 0x33000000, c[1] & 0x00FFFFFF},
+                    new float[]{0f, 0.55f, 1f}, android.graphics.Shader.TileMode.CLAMP);
+            plateLefts[plate] = left;
+            plateRights[plate] = right;
+        }
+        plateFill.setShader(plateShaders[plate]);
         canvas.drawRect(left, top, right, bottom, plateFill);
     }
 

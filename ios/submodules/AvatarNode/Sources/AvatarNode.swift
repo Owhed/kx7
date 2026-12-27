@@ -47,6 +47,17 @@ public enum AvatarNodeClipStyle {
     case bubble
 }
 
+/// kx7: "Rounded-square avatars" (kx7 Settings > Layout), read once: the change shows after a restart.
+private let kxSquareAvatars = UserDefaults.standard.bool(forKey: "kx7.squareAvatars")
+
+/// The clip style of a round avatar in the chat list and next to messages, with kx7's avatar shape.
+public func kxAvatarClipStyle(_ style: AvatarNodeClipStyle, keepRound: Bool = false) -> AvatarNodeClipStyle {
+    if case .round = style, kxSquareAvatars, !keepRound {
+        return .roundedRect
+    }
+    return style
+}
+
 public final class AvatarNodeParameters: NSObject {
     let theme: PresentationTheme?
     let accountPeerId: EnginePeer.Id?

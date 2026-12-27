@@ -3,7 +3,7 @@
 **English** · [Русский](https://github.com/Owhed/kx7/blob/main/README.ru.md)
 
 **Telegram with a Discord look, for Android and iPhone.** Free profile decorations, music statistics with goals and
-achievements, and 20 color themes. Open source, no ads, no kx7 server.
+achievements, and 32 color themes. Open source, no ads, no kx7 server.
 
 [![release](https://img.shields.io/github/v/release/Owhed/kx7?label=release&color=5865F2)](https://github.com/Owhed/kx7/releases/latest)
 [![downloads](https://img.shields.io/github/downloads/Owhed/kx7/total?label=downloads&color=3BA55D)](https://github.com/Owhed/kx7/releases)
@@ -34,7 +34,7 @@ Get the latest version on the **[Releases](https://github.com/Owhed/kx7/releases
 - "Do not disturb", quiet hours and a custom status (Android).
 
 ### Your own style
-- 20 ready-made looks, any accent color, black or tinted backgrounds, and up to 6 saved looks of your own.
+- 32 ready-made looks, any accent color, black or tinted backgrounds, and up to 6 saved looks of your own.
 - Look codes: send your colors to a friend, they work between Android and iPhone.
 - **Profile decorations that every kx7 user sees**, without Premium: avatar frames, banners (a preset or your own
   photo), animated effects, nameplates, a profile color and a gradient name.
