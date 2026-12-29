@@ -1,20 +1,13 @@
-# kx7 1.5
+# kx7 1.5.1
 
-**Android and iPhone**
-- **Huge chats**: kx7 makes far fewer requests, redraws and disk writes in big groups. Avatar decorations of other people there may appear a little later than before.
-- **More looks**: 12 new ready-made looks (32 in all), 8 name gradients, 10 avatar decorations, 10 profile banners, 8 nameplates and 4 profile effects (Autumn leaves, Coins, Matrix, Meteors). Other people see the new decorations after they update kx7.
-- **Avatar shape** in the chat list and next to messages: round, rounded square or square on Android, round or rounded square on iPhone.
-- **Seconds in message time**, off by default.
-
-**Android**
-- Icon size in the groups column, 8 gradient chat backgrounds and 4 title fonts.
-- Fixed an error in the groups column that could close the app.
-
-**iPhone**
-- Background notifications no longer show the message text on the lock screen when the passcode lock is due or message previews are turned off.
+**Android and iPhone: music search**
+- **The full track on tap**: when a track from @owhedsavebot is only a 30-second preview, tap it and kx7 asks the bot for the full version and plays it. This can take up to a minute and a half; tap again to cancel. If the bot has no full version, the preview plays.
+- **Covers** next to the bot's tracks.
+- **Seeking**: a slider under the playing track.
+- **Downloads go to Saved Messages** as well as to the device, named "Artist - Title".
 
 **iOS 6 (iPhone 3GS, iPod touch 4G)**
-- `kx7-ios6.ipa` is now a full client: sign-in, chats, photos, stickers, voice and round video messages, stories. Long chats keep only a part of the messages in memory. It needs a jailbroken device with AppSync.
+- Only the version number changed: this client has no music search.
 
 **Android:** `kx7.apk` (installs over earlier versions). **iPhone:** `kx7.ipa` (install with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io)). **iOS 6:** `kx7-ios6.ipa`.
 
@@ -23,21 +16,14 @@
 <details>
 <summary>На русском</summary>
 
-**Android и iPhone**
-- **Огромные чаты**: в больших группах kx7 делает намного меньше запросов, перерисовок и записей на диск. Рамки аватарок других людей там могут появляться чуть позже, чем раньше.
-- **Больше оформления**: 12 новых образов (теперь их 32), 8 градиентов ника, 10 рамок аватарки, 10 баннеров профиля, 8 плашек имени и 4 эффекта профиля («Осенние листья», «Монеты», «Матрица», «Метеоры»). Другие увидят новые украшения, когда обновят kx7.
-- **Форма аватарок** в списке чатов и рядом с сообщениями: круг, скруглённый квадрат или квадрат на Android, круг или скруглённый квадрат на iPhone.
-- **Секунды во времени сообщений**, по умолчанию выключены.
-
-**Android**
-- Размер иконок в колонке групп, 8 градиентных фонов для чатов и 4 шрифта заголовка.
-- Исправлена ошибка в колонке групп, которая могла закрывать приложение.
-
-**iPhone**
-- Фоновые уведомления больше не показывают текст сообщения на экране блокировки, если пора спросить код-пароль или показ текста выключен.
+**Android и iPhone: поиск музыки**
+- **Полный трек по нажатию**: если у трека из @owhedsavebot есть только отрывок на 30 секунд, нажмите на него, и kx7 попросит у бота полную версию и включит её. Это может занять до полутора минут, повторное нажатие отменяет загрузку. Если полной версии у бота нет, играет отрывок.
+- **Обложки** у треков из бота.
+- **Перемотка**: ползунок под играющим треком.
+- **Скачанное сохраняется в «Избранное»** и на устройство, с именем «Исполнитель - Название».
 
 **iOS 6 (iPhone 3GS, iPod touch 4G)**
-- `kx7-ios6.ipa` теперь полноценный клиент: вход, чаты, фото, стикеры, голосовые и видеокружки, истории. В длинных чатах в памяти остаётся только часть сообщений. Нужен джейлбрейк с AppSync.
+- Изменился только номер версии: поиска музыки в этом клиенте нет.
 
 Android: `kx7.apk` (ставится поверх прошлых версий). iPhone: `kx7.ipa`. iOS 6: `kx7-ios6.ipa`.
 
