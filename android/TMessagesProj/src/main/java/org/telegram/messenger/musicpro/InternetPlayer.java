@@ -16,6 +16,9 @@ public final class InternetPlayer {
 
     public interface Listener {
         void onStateChanged();
+
+        /** Twice a second while a track is loaded. */
+        void onProgress();
     }
 
     private static final InternetPlayer instance = new InternetPlayer();
@@ -34,6 +37,9 @@ public final class InternetPlayer {
         @Override
         public void run() {
             tick();
+            if (listener != null) {
+                listener.onProgress();
+            }
             if (player != null) {
                 AndroidUtilities.runOnUIThread(this, 500);
             }
@@ -63,8 +69,39 @@ public final class InternetPlayer {
         }
     }
 
-    /** Starts the track, or pauses/resumes it when it is the current one. */
+    /** Length of the loaded track in milliseconds, 0 until it is ready. */
+    public int getDuration() {
+        try {
+            return player != null && !preparing ? Math.max(0, player.getDuration()) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public int getPosition() {
+        try {
+            return player != null && !preparing ? player.getCurrentPosition() : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public void seekTo(int positionMs) {
+        if (player != null && !preparing) {
+            try {
+                player.seekTo(positionMs);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        }
+    }
+
+    /** Starts the track, or pauses/resumes it when it is the current one; while it still loads, gives it up. */
     public void toggle(InternetMusic.Track track) {
+        if (current == track && track != null && preparing && player == null) {
+            stop();
+            return;
+        }
         if (current != null && track != null && current.source == track.source && current.id.equals(track.id) && player != null) {
             if (preparing) {
                 return;

@@ -14,12 +14,14 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -254,8 +256,8 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
             items.add(UItem.asCustom(ID_EXTERNAL, externalBar));
         }
         items.add(UItem.asShadow(t(
-                "Downloads go to Music/kx7. Tracks marked \"listen only\" are not offered for download by their authors; \"preview\" tracks play 30 seconds, the arrow button opens the full track in its service.",
-                "Скачанное сохраняется в папку «Музыка/kx7». Треки «только слушать» авторы не разрешили скачивать; у треков «отрывок» играют 30 секунд, а кнопка со стрелкой открывает полный трек в сервисе.")));
+                "Downloads go to Saved Messages and Music/kx7. Tracks marked \"listen only\" are not offered for download by their authors; \"preview\" tracks play 30 seconds, the arrow button opens the full track in its service.",
+                "Скачанное сохраняется в «Избранное» и в папку «Музыка/kx7». Треки «только слушать» авторы не разрешили скачивать; у треков «отрывок» играют 30 секунд, а кнопка со стрелкой открывает полный трек в сервисе.")));
     }
 
     @Override
@@ -267,46 +269,74 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
         return false;
     }
 
-    private static String fileName(InternetMusic.Track track) {
-        final String own = track.document != null ? org.telegram.messenger.FileLoader.getDocumentFileName(track.document) : null;
-        if (!TextUtils.isEmpty(own)) {
-            return own;
+    @Override
+    public void onProgress() {
+        for (ResultRow row : rows) {
+            row.updateProgress();
         }
-        final String name = (TextUtils.isEmpty(track.artist) ? "" : track.artist + " - ") + track.title;
-        return name.replaceAll("[\\\\/:*?\"<>|\\n\\r\\t]", "_").trim() + ".mp3";
     }
 
+    /** "Artist - Title" with the extension of the bot's file; the file's own name may be anything. */
+    private static String fileName(InternetMusic.Track track) {
+        String extension = "mp3";
+        if (track.document != null) {
+            final String own = org.telegram.messenger.FileLoader.getDocumentFileName(track.document);
+            final int dot = own == null ? -1 : own.lastIndexOf('.');
+            if (dot >= 0 && own.length() - dot <= 5 && dot < own.length() - 1) {
+                extension = own.substring(dot + 1);
+            } else if (track.document.mime_type != null && (track.document.mime_type.contains("mp4") || track.document.mime_type.contains("m4a"))) {
+                extension = "m4a";
+            }
+        }
+        String name = (TextUtils.isEmpty(track.artist) ? "" : track.artist + " - ") + track.title;
+        name = name.replaceAll("[\\\\/:*?\"<>|\\n\\r\\t]", "_").trim();
+        if (name.length() > 100) {
+            name = name.substring(0, 100).trim();
+        }
+        return (name.isEmpty() ? "track" : name) + "." + extension;
+    }
+
+    /** Saves the track to the phone's Music folder and to Saved Messages. */
     private void download(InternetMusic.Track track) {
+        if (track.fullId != null) {
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_download, t("Getting the full track…", "Загружаю полный трек…")).show();
+        }
         InternetMusic.resolve(track, ok -> {
+            if (ok && !track.previewOnly) {
+                // also when the screen was closed while the bot was getting the track
+                InternetMusic.sendToSavedMessages(track, fileName(track));
+            }
+            if (getContext() == null) {
+                return;
+            }
+            onStateChanged();
             if (!ok) {
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("Could not get the file.", "Не удалось получить файл.")).show();
                 return;
             }
+            if (track.previewOnly) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("The bot could not get the full track. Try again later.", "Бот не смог достать полный трек. Попробуйте позже.")).show();
+                return;
+            }
             if (track.audioUrl.startsWith("/")) {
                 // the bot's file is already on the phone: Telegram copies it to the Music folder
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.saved_messages, t("Sent to Saved Messages", "Отправлено в «Избранное»")).show();
                 MediaController.saveFile(track.audioUrl, getContext(), 3, fileName(track), track.document != null ? track.document.mime_type : "audio/mpeg",
-                        uri -> BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_download, t("Saved to Music", "Сохранено в «Музыка»")).show());
+                        uri -> BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_download, t("Saved to Saved Messages and Music", "Сохранено в «Избранное» и «Музыка»")).show());
                 return;
             }
             try {
-                String name = (TextUtils.isEmpty(track.artist) ? "" : track.artist + " - ") + track.title;
-                name = name.replaceAll("[\\\\/:*?\"<>|\\n\\r\\t]", "_").trim();
-                if (name.length() > 120) {
-                    name = name.substring(0, 120);
-                }
-                if (name.isEmpty()) {
-                    name = track.id;
-                }
+                final String name = fileName(track);
                 final DownloadManager.Request request = new DownloadManager.Request(Uri.parse(track.audioUrl));
                 request.setTitle(name);
                 request.setDescription(track.sourceName());
                 request.setMimeType("audio/mpeg");
                 request.addRequestHeader("User-Agent", "kx7-Android");
                 request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
-                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "kx7/" + name + ".mp3");
+                request.setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, "kx7/" + name);
                 final DownloadManager dm = (DownloadManager) ApplicationLoader.applicationContext.getSystemService(Context.DOWNLOAD_SERVICE);
                 dm.enqueue(request);
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_download, t("Downloading to Music/kx7", "Скачивается в «Музыка/kx7»")).show();
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.ic_download, t("Downloading to Saved Messages and Music/kx7", "Скачивается в «Избранное» и «Музыка/kx7»")).show();
             } catch (Exception e) {
                 FileLog.e(e);
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.error, t("Download failed: ", "Ошибка скачивания: ") + e.getMessage()).show();
@@ -317,16 +347,25 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
     private class ResultRow extends FrameLayout {
         private final InternetMusic.Track track;
         private final ImageView playButton;
+        private final TextView subtitle;
+        private final LinearLayout seekLine;
+        private final SeekBar seekBar;
+        private final TextView seekTime;
+        private boolean seeking;
 
         ResultRow(Context context, InternetMusic.Track track) {
             super(context);
             this.track = track;
             setPadding(dp(14), dp(8), dp(8), dp(8));
 
+            final LinearLayout column = new LinearLayout(context);
+            column.setOrientation(LinearLayout.VERTICAL);
+            addView(column, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+
             final LinearLayout line = new LinearLayout(context);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.CENTER_VERTICAL);
-            addView(line, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            column.addView(line, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
             final BackupImageView cover = new BackupImageView(context);
             cover.setRoundRadius(dp(8));
@@ -346,25 +385,11 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
             title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
             title.setText(TextUtils.isEmpty(track.title) ? track.id : track.title);
             texts.addView(title);
-            final TextView subtitle = new TextView(context);
+            subtitle = new TextView(context);
             subtitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             subtitle.setSingleLine();
             subtitle.setEllipsize(TextUtils.TruncateAt.END);
             subtitle.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
-            final StringBuilder sb = new StringBuilder();
-            if (!TextUtils.isEmpty(track.artist)) {
-                sb.append(track.artist).append(" · ");
-            }
-            if (track.durationSec > 0) {
-                sb.append(String.format(Locale.US, "%d:%02d · ", track.durationSec / 60, track.durationSec % 60));
-            }
-            sb.append(track.sourceName());
-            if (track.previewOnly) {
-                sb.append(" · ").append(t("preview", "отрывок"));
-            } else if (!track.downloadable) {
-                sb.append(" · ").append(t("listen only", "только слушать"));
-            }
-            subtitle.setText(sb);
             texts.addView(subtitle, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 2, 0, 0));
             line.addView(texts, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 12, 0, 4, 0));
 
@@ -382,7 +407,97 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
                 downloadButton.setOnClickListener(v -> download(track));
                 line.addView(downloadButton, LayoutHelper.createLinear(44, 44));
             }
+
+            seekLine = new LinearLayout(context);
+            seekLine.setOrientation(LinearLayout.HORIZONTAL);
+            seekLine.setGravity(Gravity.CENTER_VERTICAL);
+            seekLine.setVisibility(GONE);
+            column.addView(seekLine, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 0));
+            seekBar = new SeekBar(context);
+            final PorterDuffColorFilter accent = new PorterDuffColorFilter(getThemedColor(Theme.key_windowBackgroundWhiteBlueText4), PorterDuff.Mode.SRC_IN);
+            seekBar.getProgressDrawable().setColorFilter(accent);
+            seekBar.getThumb().setColorFilter(accent);
+            seekBar.setContentDescription(t("Position in the track", "Место в треке"));
+            seekBar.setOnTouchListener((v, event) -> {
+                // the list and the swipe back must not take the drag
+                if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                    v.getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                return false;
+            });
+            seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override
+                public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                    if (fromUser) {
+                        showTime(progress, bar.getMax());
+                    }
+                }
+
+                @Override
+                public void onStartTrackingTouch(SeekBar bar) {
+                    seeking = true;
+                }
+
+                @Override
+                public void onStopTrackingTouch(SeekBar bar) {
+                    seeking = false;
+                    if (isCurrent()) {
+                        InternetPlayer.getInstance().seekTo(bar.getProgress());
+                    }
+                }
+            });
+            seekLine.addView(seekBar, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            seekTime = new TextView(context);
+            seekTime.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            seekTime.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+            seekLine.addView(seekTime, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 0, 0, 8, 0));
             updateState();
+        }
+
+        private boolean isCurrent() {
+            final InternetMusic.Track cur = InternetPlayer.getInstance().getCurrent();
+            return cur != null && cur.source == track.source && cur.id.equals(track.id);
+        }
+
+        private String formatTime(int seconds) {
+            return String.format(Locale.US, "%d:%02d", seconds / 60, seconds % 60);
+        }
+
+        private void showTime(int positionMs, int durationMs) {
+            seekTime.setText(formatTime(positionMs / 1000) + " / " + formatTime(durationMs / 1000));
+        }
+
+        void updateProgress() {
+            final InternetPlayer p = InternetPlayer.getInstance();
+            final int duration = isCurrent() ? p.getDuration() : 0;
+            seekLine.setVisibility(duration > 0 ? VISIBLE : GONE);
+            if (duration > 0 && !seeking) {
+                seekBar.setMax(duration);
+                seekBar.setProgress(p.getPosition());
+                showTime(p.getPosition(), duration);
+            }
+        }
+
+        private String subtitleText() {
+            final StringBuilder sb = new StringBuilder();
+            if (!TextUtils.isEmpty(track.artist)) {
+                sb.append(track.artist).append(" · ");
+            }
+            if (track.isLoadingFull()) {
+                return sb.append(t("loading the full track…", "загружаю полный трек…")).toString();
+            }
+            if (track.isShownAsPreview()) {
+                sb.append("0:30 · ");
+            } else if (track.durationSec > 0) {
+                sb.append(formatTime(track.durationSec)).append(" · ");
+            }
+            sb.append(track.sourceName());
+            if (track.isShownAsPreview()) {
+                sb.append(" · ").append(t("preview", "отрывок"));
+            } else if (!track.downloadable) {
+                sb.append(" · ").append(t("listen only", "только слушать"));
+            }
+            return sb.toString();
         }
 
         private ImageView makeButton(Context context, int icon) {
@@ -396,10 +511,11 @@ public class InternetMusicActivity extends UniversalFragment implements Internet
 
         void updateState() {
             final InternetPlayer p = InternetPlayer.getInstance();
-            final InternetMusic.Track cur = p.getCurrent();
-            final boolean isThis = cur != null && cur.source == track.source && cur.id.equals(track.id);
+            final boolean isThis = isCurrent();
             playButton.setImageResource(isThis && (p.isPlaying() || p.isPreparing()) ? R.drawable.msg_round_pause_m : R.drawable.msg_round_play_m);
             playButton.setAlpha(isThis && p.isPreparing() ? 0.5f : 1f);
+            subtitle.setText(subtitleText());
+            updateProgress();
         }
     }
 }
