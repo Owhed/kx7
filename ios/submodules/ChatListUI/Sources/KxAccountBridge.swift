@@ -38,6 +38,12 @@ public enum KxAccountBridge {
         MusicProHooks.loadMusicBotFile = { id, completion in
             KxAccountBridge.loadMusicBotFile(id, completion: completion)
         }
+        MusicProHooks.loadFullMusicBotTrack = { id, completion in
+            KxAccountBridge.loadFullMusicBotTrack(id, deadline: Date().addingTimeInterval(90.0), completion: completion)
+        }
+        MusicProHooks.sendToSavedMessages = { track, url in
+            KxAccountBridge.sendToSavedMessages(track, url: url)
+        }
         MusicProHooks.onAppActive = {
             KxAccountBridge.sync(upload: false, force: false, completion: nil)
             KxAccountBridge.ensurePublicStyle()
@@ -110,6 +116,50 @@ public enum KxAccountBridge {
     /// What the bot answered with, by track id: a file in Telegram, or a web link Telegram fetches for us.
     private static var musicBotMedia: [String: (media: EngineRawMedia, resource: TelegramMediaResource, fileExtension: String)] = [:]
 
+    /// What @owhedsavebot and kx7 agreed on. The offset of a query tells the bot this kx7 asks for full versions
+    /// itself: a track it has no file of yet comes as a 30-second preview with the id "dz…" and the full track's
+    /// length, and the caption of every track is a link to its cover. "kx7:full:dz…" then asks for that one track: the
+    /// answer is the file, or the preview when there will be no full version, or nothing while the bot is still
+    /// getting it.
+    private static let musicBotOffset = "kx7"
+    private static let musicBotFullQuery = "kx7:full:"
+    private static let musicBotFullIdPrefix = "dz"
+
+    private static func loadFullMusicBotTrack(_ id: String, deadline: Date, completion: @escaping (InternetTrack?) -> Void) {
+        self.searchMusicBot(self.musicBotFullQuery + id) { tracks in
+            if let track = tracks?.first {
+                completion(track.previewOnly ? nil : track)
+            } else if Date() < deadline {
+                Queue.mainQueue().after(1.0) {
+                    KxAccountBridge.loadFullMusicBotTrack(id, deadline: deadline, completion: completion)
+                }
+            } else {
+                completion(nil)
+            }
+        }
+    }
+
+    /// The bot's file goes as it is; a track from the open sources is uploaded.
+    private static func sendToSavedMessages(_ track: InternetTrack, url: URL) {
+        guard let context = self.context else {
+            return
+        }
+        let file: TelegramMediaFile
+        if track.source == .bot, let botFile = self.musicBotMedia[track.fileId]?.media as? TelegramMediaFile {
+            file = botFile
+        } else {
+            guard let data = try? Data(contentsOf: url) else {
+                return
+            }
+            let id = Int64.random(in: Int64.min ... Int64.max)
+            let resource = LocalFileMediaResource(fileId: id, size: Int64(data.count), isSecretRelated: false)
+            context.engine.resources.storeResourceData(id: EngineMediaResource.Id(resource.id), data: data)
+            file = TelegramMediaFile(fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: id), partialReference: nil, resource: resource, previewRepresentations: [], videoThumbnails: [], immediateThumbnailData: nil, mimeType: url.pathExtension == "m4a" ? "audio/mp4" : "audio/mpeg", size: Int64(data.count), attributes: [.FileName(fileName: url.lastPathComponent), .Audio(isVoice: false, duration: track.durationSec, title: track.title, performer: track.artist, waveform: nil)], alternativeRepresentations: [])
+        }
+        let message: EnqueueMessage = .message(text: "", attributes: [], inlineStickers: [:], mediaReference: .standalone(media: file), threadId: nil, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: [])
+        let _ = enqueueMessages(account: context.account, peerId: context.account.peerId, messages: [message]).start()
+    }
+
     private static func searchMusicBot(_ query: String, completion: @escaping ([InternetTrack]?) -> Void) {
         guard let context = self.context else {
             completion(nil)
@@ -135,7 +185,7 @@ public enum KxAccountBridge {
             guard let peer = peer else {
                 return .single(nil)
             }
-            return context.engine.messages.requestChatContextResults(botId: peer.id, peerId: context.account.peerId, query: query, offset: "")
+            return context.engine.messages.requestChatContextResults(botId: peer.id, peerId: context.account.peerId, query: query, offset: KxAccountBridge.musicBotOffset)
             |> map { results -> ChatContextResultCollection? in
                 return results?.results
             }
@@ -167,6 +217,7 @@ public enum KxAccountBridge {
         let resultTitle: String?
         let resultDescription: String?
         var previewOnly = false
+        var fullId: String?
         var isAudio = false
         switch result {
         case let .internalReference(reference):
@@ -205,6 +256,9 @@ public enum KxAccountBridge {
             // Deezer's and Apple's catalogue links play 30 seconds only
             let host = URL(string: link)?.host ?? ""
             previewOnly = host.hasSuffix("dzcdn.net") || host.hasSuffix("itunes.apple.com")
+            if previewOnly && result.id.hasPrefix(self.musicBotFullIdPrefix) {
+                fullId = result.id
+            }
             isAudio = true
         }
         var title = ""
@@ -230,9 +284,13 @@ public enum KxAccountBridge {
         if artist.isEmpty {
             artist = resultDescription ?? ""
         }
+        var artworkUrl: URL?
+        if case let .auto(caption, _, _) = result.message, caption.hasPrefix("https://") {
+            artworkUrl = URL(string: caption)
+        }
         let isMp4 = mimeType.contains("mp4") || mimeType.contains("m4a") || mimeType.contains("aac")
         self.musicBotMedia[id] = (media: media, resource: resource, fileExtension: isMp4 ? "m4a" : "mp3")
-        return InternetTrack.fromBot(id: id, title: title, artist: artist, durationSec: duration, previewOnly: previewOnly, artworkUrl: nil)
+        return InternetTrack.fromBot(id: id, title: title, artist: artist, durationSec: duration, previewOnly: previewOnly, artworkUrl: artworkUrl, fullId: fullId)
     }
 
     private static func loadMusicBotFile(_ id: String, completion: @escaping (URL?) -> Void) {
