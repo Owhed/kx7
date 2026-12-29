@@ -5,12 +5,20 @@ import android.text.TextUtils;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.SendMessagesHelper;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.TLRPC;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.ArrayList;
@@ -59,6 +67,21 @@ public final class InternetMusic {
         public org.telegram.messenger.WebFile webFile;
         /** The account the bot's track was found with. */
         public int account;
+        /** The bot can get the full version of this preview by this id ({@link KxMusicBot#loadFull}). */
+        public String fullId;
+        /** The bot had no full version when it was asked, so the 30-second preview plays. */
+        public boolean playsPreview;
+        /** Who waits for the full version right now; null when nobody asked for it. */
+        ArrayList<Runnable> fullWaiters;
+
+        public boolean isLoadingFull() {
+            return fullWaiters != null;
+        }
+
+        /** Whether to call the track a preview: one that turns into the full track when played is not. */
+        public boolean isShownAsPreview() {
+            return previewOnly && (fullId == null || playsPreview);
+        }
 
         public String statsKey() {
             if (!TextUtils.isEmpty(artist) && !TextUtils.isEmpty(title)) {
@@ -178,8 +201,49 @@ public final class InternetMusic {
         };
     }
 
-    /** Makes sure {@link Track#audioUrl} is set. Calls back on the UI thread with false on failure. */
+    /**
+     * Makes sure {@link Track#audioUrl} is set, with the full version when the bot can get one ({@link Track#previewOnly}
+     * tells whether it did). Calls back on the UI thread with false on failure.
+     */
     public static void resolve(Track track, Utilities.Callback<Boolean> onDone) {
+        if (track.fullId != null) {
+            KxMusicBot.loadFull(track, () -> resolveFile(track, onDone));
+        } else {
+            resolveFile(track, onDone);
+        }
+    }
+
+    /** Sends the resolved track to Saved Messages: the bot's file as it is, others are downloaded first. */
+    public static void sendToSavedMessages(Track track, String fileName) {
+        final int account = track.document != null ? track.account : UserConfig.selectedAccount;
+        final long self = UserConfig.getInstance(account).getClientUserId();
+        if (track.document instanceof TLRPC.TL_document) {
+            SendMessagesHelper.getInstance(account).sendMessage(SendMessagesHelper.SendMessageParams.of((TLRPC.TL_document) track.document,
+                    null, null, self, null, null, null, null, null, null, true, 0, 0, 0, null, null, false));
+            return;
+        }
+        final String url = track.audioUrl;
+        executor.execute(() -> {
+            try {
+                File file = new File(url);
+                if (!url.startsWith("/")) {
+                    final File dir = new File(FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE), "kx7_music");
+                    dir.mkdirs();
+                    file = new File(dir, fileName);
+                    try (OutputStream out = new FileOutputStream(file)) {
+                        copy(url, "*/*", out);
+                    }
+                }
+                final String path = file.getAbsolutePath();
+                AndroidUtilities.runOnUIThread(() -> SendMessagesHelper.prepareSendingDocument(AccountInstance.getInstance(account), path, path, null,
+                        null, "audio/mpeg", self, null, null, null, null, null, true, 0, null, null, false));
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        });
+    }
+
+    private static void resolveFile(Track track, Utilities.Callback<Boolean> onDone) {
         if (!TextUtils.isEmpty(track.audioUrl)) {
             onDone.run(true);
             return;
@@ -359,25 +423,29 @@ public final class InternetMusic {
     }
 
     private static String get(String url) throws Exception {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        copy(url, "application/json", out);
+        return out.toString("UTF-8");
+    }
+
+    private static void copy(String url, String accept, OutputStream out) throws Exception {
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) new URL(url).openConnection();
             connection.setConnectTimeout(15000);
             connection.setReadTimeout(20000);
             connection.setRequestProperty("User-Agent", "kx7-Android");
-            connection.setRequestProperty("Accept", "application/json");
+            connection.setRequestProperty("Accept", accept);
             final int code = connection.getResponseCode();
             if (code / 100 != 2) {
                 throw new IllegalStateException("HTTP " + code + " for " + url);
             }
             try (InputStream in = connection.getInputStream()) {
-                final ByteArrayOutputStream out = new ByteArrayOutputStream();
                 final byte[] buf = new byte[16384];
                 int n;
                 while ((n = in.read(buf)) > 0) {
                     out.write(buf, 0, n);
                 }
-                return out.toString("UTF-8");
             }
         } finally {
             if (connection != null) {

@@ -1,5 +1,6 @@
 package org.telegram.messenger.musicpro;
 
+import android.os.SystemClock;
 import android.text.TextUtils;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -27,12 +28,31 @@ public final class KxMusicBot {
     private static final int SEARCH_TIMEOUT = 15_000;
     private static final int FILE_TIMEOUT = 120_000;
 
+    /**
+     * What @owhedsavebot and kx7 agreed on. The offset of a query tells the bot this kx7 asks for full versions itself:
+     * a track it has no file of yet comes as a 30-second preview with the id "dz…" and the full track's length, and the
+     * caption of every track is a link to its cover. "kx7:full:dz…" then asks for that one track: the answer is the
+     * file, or the preview when there will be no full version, or nothing while the bot is still getting it.
+     */
+    private static final String KX7_OFFSET = "kx7";
+    private static final String FULL_QUERY = "kx7:full:";
+    private static final String FULL_ID_PREFIX = "dz";
+    private static final int FULL_TIMEOUT = 90_000;
+    private static final int FULL_RETRY = 1_000;
+
     private KxMusicBot() {
     }
 
     /** Calls back once on the UI thread: the bot's tracks, or null when the bot could not be asked. */
     public static void search(String query, Utilities.Callback<ArrayList<InternetMusic.Track>> onResult) {
-        final int account = UserConfig.selectedAccount;
+        ask(UserConfig.selectedAccount, query, onResult);
+    }
+
+    private static boolean isOwnBot() {
+        return InternetMusic.DEFAULT_MUSIC_BOT.equalsIgnoreCase(InternetMusic.musicBot());
+    }
+
+    private static void ask(int account, String query, Utilities.Callback<ArrayList<InternetMusic.Track>> onResult) {
         final boolean[] answered = new boolean[1];
         final Utilities.Callback<ArrayList<InternetMusic.Track>> finish = result -> {
             if (!answered[0]) {
@@ -42,6 +62,7 @@ public final class KxMusicBot {
         };
         AndroidUtilities.runOnUIThread(() -> finish.run(null), SEARCH_TIMEOUT);
 
+        final boolean ownBot = isOwnBot();
         final MessagesController controller = MessagesController.getInstance(account);
         controller.getUserNameResolver().resolve(InternetMusic.musicBot(), botId -> AndroidUtilities.runOnUIThread(() -> {
             final TLRPC.User bot = botId == null || botId <= 0 ? null : controller.getUser(botId);
@@ -53,7 +74,7 @@ public final class KxMusicBot {
             req.bot = controller.getInputUser(bot);
             req.peer = MessagesController.getInputPeer(UserConfig.getInstance(account).getCurrentUser());
             req.query = query;
-            req.offset = "";
+            req.offset = ownBot ? KX7_OFFSET : "";
             ConnectionsManager.getInstance(account).sendRequestTyped(req, AndroidUtilities::runOnUIThread, (res, err) -> {
                 if (res == null) {
                     FileLog.d("kx7 music bot: " + (err != null ? err.text : "no answer"));
@@ -63,7 +84,7 @@ public final class KxMusicBot {
                 controller.putUsers(res.users, false);
                 final ArrayList<InternetMusic.Track> tracks = new ArrayList<>();
                 for (TLRPC.BotInlineResult r : res.results) {
-                    final InternetMusic.Track track = toTrack(r, account);
+                    final InternetMusic.Track track = toTrack(r, account, ownBot);
                     if (track != null) {
                         tracks.add(track);
                     }
@@ -73,7 +94,49 @@ public final class KxMusicBot {
         }));
     }
 
-    private static InternetMusic.Track toTrack(TLRPC.BotInlineResult r, int account) {
+    /**
+     * Waits for the full version of a track that came as a preview and puts it into the track. Calls back on the UI
+     * thread; without a full version the track stays a playable preview. Several callers may wait for one track.
+     */
+    static void loadFull(InternetMusic.Track track, Runnable onDone) {
+        if (track.fullWaiters != null) {
+            track.fullWaiters.add(onDone);
+            return;
+        }
+        track.fullWaiters = new ArrayList<>();
+        track.fullWaiters.add(onDone);
+        askFull(track, SystemClock.elapsedRealtime() + FULL_TIMEOUT);
+    }
+
+    private static void askFull(InternetMusic.Track track, long deadline) {
+        ask(track.account, FULL_QUERY + track.fullId, tracks -> {
+            final InternetMusic.Track answer = tracks == null || tracks.isEmpty() ? null : tracks.get(0);
+            if (answer == null && SystemClock.elapsedRealtime() < deadline) {
+                AndroidUtilities.runOnUIThread(() -> askFull(track, deadline), FULL_RETRY);
+                return;
+            }
+            if (answer != null && answer.document != null) {
+                track.document = answer.document;
+                track.webFile = null;
+                track.audioUrl = null;
+                track.fullId = null;
+                track.previewOnly = false;
+                track.playsPreview = false;
+                if (answer.durationSec > 0) {
+                    track.durationSec = answer.durationSec;
+                }
+            } else {
+                track.playsPreview = true;
+            }
+            final ArrayList<Runnable> waiters = track.fullWaiters;
+            track.fullWaiters = null;
+            for (Runnable waiter : waiters) {
+                waiter.run();
+            }
+        });
+    }
+
+    private static InternetMusic.Track toTrack(TLRPC.BotInlineResult r, int account, boolean ownBot) {
         final ArrayList<TLRPC.DocumentAttribute> attributes;
         final InternetMusic.Track track = new InternetMusic.Track();
         track.source = InternetMusic.SOURCE_BOT;
@@ -93,7 +156,10 @@ public final class KxMusicBot {
                 track.audioUrl = r.content.url;
             }
             track.previewOnly = isPreview(r.content.url);
-            track.downloadable = !track.previewOnly;
+            if (ownBot && track.previewOnly && r.id != null && r.id.startsWith(FULL_ID_PREFIX)) {
+                track.fullId = r.id;
+            }
+            track.downloadable = !track.previewOnly || track.fullId != null;
             attributes = r.content.attributes;
         } else {
             return null;
@@ -125,6 +191,8 @@ public final class KxMusicBot {
         }
         if (r.thumb != null) {
             track.artworkUrl = r.thumb.url;
+        } else if (ownBot && r.send_message != null && r.send_message.message != null && r.send_message.message.startsWith("https://")) {
+            track.artworkUrl = r.send_message.message;
         }
         return track;
     }

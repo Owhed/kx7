@@ -2,6 +2,7 @@ import Foundation
 import UIKit
 import AVFoundation
 import SwiftUI
+import Combine
 
 /// Music search. The user's Telegram bot is asked first (MusicProHooks.searchMusicBot, an inline query); when it has
 /// no answer, the open libraries are searched: Audius (artists publish there themselves; some allow downloads), ccMixter (Creative
@@ -43,17 +44,41 @@ public struct InternetTrack: Identifiable, Equatable {
     public let title: String
     public let artist: String
     public var durationSec: Int
-    public let downloadable: Bool
+    public var downloadable: Bool
     public let artworkUrl: URL?
     public var audioUrl: URL?
     /// Only a short preview plays here; the full track is in its service (`pageUrl`).
     public var previewOnly: Bool = false
     public var pageUrl: URL? = nil
+    /// The bot can get the full version of this preview by this id (`MusicProHooks.loadFullMusicBotTrack`).
+    public var fullId: String? = nil
+    /// The bot had no full version when it was asked, so the 30-second preview plays.
+    public var playsPreview: Bool = false
+    /// The bot's file to load when it is not the one the track was found with: the full version of a preview.
+    public var fullFileId: String? = nil
+
+    /// The id the bot's file is loaded by.
+    public var fileId: String { return self.fullFileId ?? self.sourceId }
+
+    /// Whether to call the track a preview: one that turns into the full track when played is not.
+    public var isShownAsPreview: Bool {
+        return self.previewOnly && (self.fullId == nil || self.playsPreview)
+    }
+
+    /// "Artist - Title" without the characters file names cannot have.
+    public var fileName: String {
+        let unsafe = CharacterSet(charactersIn: "/\\:?%*|\"<>").union(.controlCharacters)
+        let name = (self.artist.isEmpty ? "" : self.artist + " - ") + self.title
+        let base = String(name.components(separatedBy: unsafe).joined(separator: "_").prefix(100)).trimmingCharacters(in: .whitespaces)
+        let own = self.audioUrl?.pathExtension.lowercased() ?? ""
+        return (base.isEmpty ? "track" : base) + (own == "m4a" ? ".m4a" : ".mp3")
+    }
 
     /// A track the Telegram bot answered with. The app downloads it through Telegram on first use (`resolve`).
-    public static func fromBot(id: String, title: String, artist: String, durationSec: Int, previewOnly: Bool, artworkUrl: URL?) -> InternetTrack {
-        var track = InternetTrack(source: .bot, sourceId: id, title: title, artist: artist, durationSec: durationSec, downloadable: !previewOnly, artworkUrl: artworkUrl, audioUrl: nil)
+    public static func fromBot(id: String, title: String, artist: String, durationSec: Int, previewOnly: Bool, artworkUrl: URL?, fullId: String?) -> InternetTrack {
+        var track = InternetTrack(source: .bot, sourceId: id, title: title, artist: artist, durationSec: durationSec, downloadable: !previewOnly || fullId != nil, artworkUrl: artworkUrl, audioUrl: nil)
         track.previewOnly = previewOnly
+        track.fullId = fullId
         return track
     }
 
@@ -261,8 +286,33 @@ public enum InternetMusicAPI {
         }
     }
 
-    /// Internet Archive items are folders: finds the MP3 to play.
+    /// Finds the file to play (`audioUrl`), with the full version when the bot can get one: `previewOnly` of the
+    /// resolved track tells whether it did. Gives nil on failure.
     public static func resolve(_ track: InternetTrack, completion: @escaping (InternetTrack?) -> Void) {
+        guard let fullId = track.fullId, let loadFull = MusicProHooks.loadFullMusicBotTrack else {
+            self.resolveFile(track, completion: completion)
+            return
+        }
+        loadFull(fullId) { full in
+            var updated = track
+            if let full = full {
+                updated.fullFileId = full.sourceId
+                updated.fullId = nil
+                updated.previewOnly = false
+                updated.playsPreview = false
+                updated.audioUrl = nil
+                if full.durationSec > 0 {
+                    updated.durationSec = full.durationSec
+                }
+            } else {
+                updated.playsPreview = true
+            }
+            self.resolveFile(updated, completion: completion)
+        }
+    }
+
+    /// Internet Archive items are folders: finds the MP3 to play.
+    private static func resolveFile(_ track: InternetTrack, completion: @escaping (InternetTrack?) -> Void) {
         if track.audioUrl != nil {
             completion(track)
             return
@@ -272,7 +322,7 @@ public enum InternetMusicAPI {
                 completion(nil)
                 return
             }
-            loadFile(track.sourceId) { url in
+            loadFile(track.fileId) { url in
                 guard let url = url else {
                     completion(nil)
                     return
@@ -325,12 +375,23 @@ public enum InternetMusicAPI {
     }
 }
 
+/// Where the playing internet track is. Apart from the player, so that only the slider redraws twice a second.
+public final class InternetPlaybackTime: ObservableObject {
+    @Published public fileprivate(set) var position: Double = 0.0
+    /// 0 until the length is known.
+    @Published public fileprivate(set) var duration: Double = 0.0
+}
+
 /// Plays internet tracks and reports them to the listening statistics, like Telegram's own player does.
 public final class InternetPlayer: ObservableObject {
     public static let shared = InternetPlayer()
 
     @Published public private(set) var current: InternetTrack?
     @Published public private(set) var isPlaying = false
+    /// The tapped track whose file is still being got.
+    @Published public private(set) var loadingId: String?
+    public let time = InternetPlaybackTime()
+    private var loadingToken = 0
     private var player: AVPlayer?
     private var timeObserver: Any?
 
@@ -349,12 +410,32 @@ public final class InternetPlayer: ObservableObject {
             }
             return
         }
+        // a second tap while the track loads gives it up
+        let givesUp = self.loadingId == track.id
+        self.stop()
+        if givesUp {
+            return
+        }
+        self.loadingId = track.id
+        let token = self.loadingToken
         InternetMusicAPI.resolve(track) { [weak self] resolved in
-            guard let self = self, let resolved = resolved, let url = resolved.audioUrl else {
+            guard let self = self, self.loadingToken == token else {
+                return
+            }
+            self.loadingId = nil
+            guard let resolved = resolved, let url = resolved.audioUrl else {
                 return
             }
             self.play(resolved, url: url)
         }
+    }
+
+    public func seek(to seconds: Double) {
+        guard let player = self.player else {
+            return
+        }
+        self.time.position = seconds
+        player.seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
 
     private func play(_ track: InternetTrack, url: URL) {
@@ -376,6 +457,12 @@ public final class InternetPlayer: ObservableObject {
         guard let player = self.player, let track = self.current else {
             return
         }
+        if time.isNumeric {
+            self.time.position = time.seconds
+        }
+        if let duration = player.currentItem?.duration, duration.isNumeric, duration.seconds != self.time.duration {
+            self.time.duration = duration.seconds
+        }
         let playing = player.timeControlStatus == .playing
         if self.isPlaying && player.timeControlStatus == .paused && player.currentItem?.status == .readyToPlay,
            let duration = player.currentItem?.duration, duration.isNumeric, time.seconds >= duration.seconds - 0.5 {
@@ -392,6 +479,10 @@ public final class InternetPlayer: ObservableObject {
     }
 
     public func stop() {
+        self.loadingToken += 1
+        self.loadingId = nil
+        self.time.position = 0.0
+        self.time.duration = 0.0
         if let observer = self.timeObserver {
             self.player?.removeTimeObserver(observer)
         }
@@ -503,7 +594,24 @@ final class InternetMusicModel: ObservableObject {
         }
     }
 
-    /// Downloads into Documents/kx7 Music and hands the file to the share sheet ("Save to Files").
+    private var playerObserver: AnyCancellable?
+
+    init() {
+        self.playerObserver = InternetPlayer.shared.$current.sink { [weak self] track in
+            if let track = track {
+                self?.update(track)
+            }
+        }
+    }
+
+    /// A played or downloaded track may have turned from a preview into the full one.
+    private func update(_ track: InternetTrack) {
+        if let index = self.results.firstIndex(where: { $0.id == track.id }) {
+            self.results[index] = track
+        }
+    }
+
+    /// Downloads into Saved Messages and Documents/kx7 Music, and hands the file to the share sheet ("Save to Files").
     func download(_ track: InternetTrack, present: @escaping (URL) -> Void) {
         if self.downloading.contains(track.id) {
             return
@@ -513,18 +621,23 @@ final class InternetMusicModel: ObservableObject {
             guard let self = self else {
                 return
             }
-            guard let url = resolved?.audioUrl else {
+            guard let resolved = resolved, let url = resolved.audioUrl else {
                 self.downloading.remove(track.id)
                 self.message = mpText("Could not get the file", "Не удалось получить файл")
                 return
             }
+            self.update(resolved)
+            if resolved.previewOnly {
+                self.downloading.remove(track.id)
+                self.message = mpText("The bot could not get the full track. Try again later.", "Бот не смог достать полный трек. Попробуйте позже.")
+                return
+            }
+            let fileName = resolved.fileName
             URLSession.shared.downloadTask(with: url) { location, _, _ in
                 var saved: URL?
                 if let location = location, let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
                     let folder = documents.appendingPathComponent("kx7 Music", isDirectory: true)
-                    let unsafe = CharacterSet(charactersIn: "/\\:?%*|\"<>")
-                    let base = "\(track.artist) - \(track.title)".components(separatedBy: unsafe).joined(separator: "_")
-                    let target = folder.appendingPathComponent(String(base.prefix(120)) + ".mp3")
+                    let target = folder.appendingPathComponent(fileName)
                     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                     try? FileManager.default.removeItem(at: target)
                     if (try? FileManager.default.moveItem(at: location, to: target)) != nil {
@@ -534,12 +647,47 @@ final class InternetMusicModel: ObservableObject {
                 DispatchQueue.main.async {
                     self.downloading.remove(track.id)
                     if let saved = saved {
+                        MusicProHooks.sendToSavedMessages?(resolved, saved)
+                        self.message = mpText("Sent to Saved Messages", "Отправлено в «Избранное»")
                         present(saved)
                     } else {
                         self.message = mpText("Download failed", "Не удалось скачать")
                     }
                 }
             }.resume()
+        }
+    }
+}
+
+/// The place in the playing track; drag to move.
+private struct InternetSeekBar: View {
+    @ObservedObject var time: InternetPlaybackTime
+    let seek: (Double) -> Void
+    @State private var dragged: Double?
+
+    private func text(_ seconds: Double) -> String {
+        let value = Int(seconds)
+        return String(format: "%d:%02d", value / 60, value % 60)
+    }
+
+    var body: some View {
+        if self.time.duration > 0.0 {
+            HStack(spacing: 8) {
+                Text(self.text(self.dragged ?? self.time.position))
+                Slider(value: Binding(get: {
+                    return min(self.dragged ?? self.time.position, self.time.duration)
+                }, set: { value in
+                    self.dragged = value
+                }), in: 0.0 ... self.time.duration, onEditingChanged: { editing in
+                    if !editing, let value = self.dragged {
+                        self.seek(value)
+                        self.dragged = nil
+                    }
+                })
+                Text(self.text(self.time.duration))
+            }
+            .font(.caption.monospacedDigit())
+            .foregroundColor(.secondary)
         }
     }
 }
@@ -554,12 +702,30 @@ struct InternetMusicView: View {
         return seconds > 0 ? String(format: "%d:%02d", seconds / 60, seconds % 60) : ""
     }
 
+    private func subtitle(_ track: InternetTrack) -> String {
+        if track.fullId != nil && (self.player.loadingId == track.id || self.model.downloading.contains(track.id)) {
+            return [track.artist, mpText("loading the full track…", "загружаю полный трек…")].filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        return [track.artist, track.source.name, self.durationText(track.isShownAsPreview ? 30 : track.durationSec)].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    @ViewBuilder
+    private func cover(_ track: InternetTrack) -> some View {
+        AsyncImage(url: track.artworkUrl) { image in
+            image.resizable().scaledToFill()
+        } placeholder: {
+            Color.secondary.opacity(0.18)
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
     var body: some View {
         NavigationView {
             List {
                 Section(footer: Text(mpText(
-                    "The search goes through @\(InternetMusicAPI.musicBot). If the bot finds nothing, kx7 looks in open sources: full tracks from Audius, ccMixter and the Internet Archive: download where the author allows it. Apple Music gives 30-second previews; the arrow opens the full track. Below the results the same search opens in Spotify, Yandex Music, YouTube Music, VK and others. Listening counts in your statistics.",
-                    "Поиск идёт через @\(InternetMusicAPI.musicBot). Если бот ничего не нашёл, kx7 ищет в открытых источниках: полные треки — из Audius, ccMixter и Internet Archive: скачать можно, если автор разрешил. Из Apple Music — отрывки по 30 секунд, стрелка открывает полный трек. Под результатами тот же поиск можно открыть в Spotify, Яндекс Музыке, YouTube Music, VK и других. Прослушивание идёт в статистику."))) {
+                    "The search goes through @\(InternetMusicAPI.musicBot). If the bot finds nothing, kx7 looks in open sources: full tracks from Audius, ccMixter and the Internet Archive: download where the author allows it. Apple Music gives 30-second previews; the arrow opens the full track. Below the results the same search opens in Spotify, Yandex Music, YouTube Music, VK and others. The download button sends the track to Saved Messages. Listening counts in your statistics.",
+                    "Поиск идёт через @\(InternetMusicAPI.musicBot). Если бот ничего не нашёл, kx7 ищет в открытых источниках: полные треки — из Audius, ccMixter и Internet Archive: скачать можно, если автор разрешил. Из Apple Music — отрывки по 30 секунд, стрелка открывает полный трек. Под результатами тот же поиск можно открыть в Spotify, Яндекс Музыке, YouTube Music, VK и других. Кнопка скачивания отправляет трек в «Избранное». Прослушивание идёт в статистику."))) {
                     HStack {
                         TextField(mpText("Artist or track", "Исполнитель или трек"), text: self.$model.query, onCommit: { self.model.search() })
                             .autocapitalization(.none)
@@ -580,42 +746,51 @@ struct InternetMusicView: View {
                             .font(.footnote).foregroundColor(.secondary)
                     }
                     ForEach(self.model.results) { track in
-                        HStack(spacing: 12) {
-                            Button(action: { self.player.toggle(track) }) {
-                                Image(systemName: self.player.current?.id == track.id && self.player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
-                                    .font(.system(size: 30))
-                            }
-                            .buttonStyle(.plain)
-                            .foregroundColor(.accentColor)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(track.title.isEmpty ? mpText("Untitled", "Без названия") : track.title).lineLimit(1)
-                                Text([track.artist, track.source.name, self.durationText(track.durationSec)].filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.footnote).foregroundColor(.secondary).lineLimit(1)
-                            }
-                            Spacer()
-                            if track.downloadable {
-                                if self.model.downloading.contains(track.id) {
-                                    ProgressView()
+                        VStack(spacing: 6) {
+                            HStack(spacing: 12) {
+                                self.cover(track)
+                                Button(action: { self.player.toggle(track) }) {
+                                    Image(systemName: self.player.loadingId == track.id ? "stop.circle" : self.player.current?.id == track.id && self.player.isPlaying ? "pause.circle.fill" : "play.circle.fill")
+                                        .font(.system(size: 30))
+                                }
+                                .buttonStyle(.plain)
+                                .foregroundColor(.accentColor)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(track.title.isEmpty ? mpText("Untitled", "Без названия") : track.title).lineLimit(1)
+                                    Text(self.subtitle(track))
+                                        .font(.footnote).foregroundColor(.secondary).lineLimit(1)
+                                }
+                                Spacer()
+                                if track.isShownAsPreview && track.fullId != nil {
+                                    Text(mpText("preview", "отрывок")).font(.caption2).foregroundColor(.secondary)
+                                }
+                                if track.downloadable {
+                                    if self.model.downloading.contains(track.id) {
+                                        ProgressView()
+                                    } else {
+                                        Button(action: { self.model.download(track, present: self.presentFile) }) {
+                                            Image(systemName: "arrow.down.circle")
+                                                .font(.system(size: 22))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundColor(.accentColor)
+                                    }
+                                } else if track.previewOnly {
+                                    Text(mpText("preview", "отрывок")).font(.caption2).foregroundColor(.secondary)
+                                    if let page = track.pageUrl {
+                                        Button(action: { UIApplication.shared.open(page) }) {
+                                            Image(systemName: "arrow.up.forward.app")
+                                                .font(.system(size: 22))
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundColor(.accentColor)
+                                    }
                                 } else {
-                                    Button(action: { self.model.download(track, present: self.presentFile) }) {
-                                        Image(systemName: "arrow.down.circle")
-                                            .font(.system(size: 22))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundColor(.accentColor)
+                                    Text(mpText("listen only", "только слушать")).font(.caption2).foregroundColor(.secondary)
                                 }
-                            } else if track.previewOnly {
-                                Text(mpText("preview", "отрывок")).font(.caption2).foregroundColor(.secondary)
-                                if let page = track.pageUrl {
-                                    Button(action: { UIApplication.shared.open(page) }) {
-                                        Image(systemName: "arrow.up.forward.app")
-                                            .font(.system(size: 22))
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundColor(.accentColor)
-                                }
-                            } else {
-                                Text(mpText("listen only", "только слушать")).font(.caption2).foregroundColor(.secondary)
+                            }
+                            if self.player.current?.id == track.id {
+                                InternetSeekBar(time: self.player.time, seek: { self.player.seek(to: $0) })
                             }
                         }
                     }
