@@ -7,7 +7,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.DialogObject;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SharedConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 
 import java.io.File;
@@ -377,12 +377,12 @@ public final class KxDiscord {
     }
 
     /** The home list without groups and channels (they are in the column). The archive entry stays. */
-    public static ArrayList<TLRPC.Dialog> personalOnly(ArrayList<TLRPC.Dialog> dialogs) {
-        final ArrayList<TLRPC.Dialog> result = new ArrayList<>(dialogs.size());
+    public static ArrayList<TLGen_Dialog> personalOnly(ArrayList<TLGen_Dialog> dialogs) {
+        final ArrayList<TLGen_Dialog> result = new ArrayList<>(dialogs.size());
         for (int i = 0; i < dialogs.size(); i++) {
-            final TLRPC.Dialog d = dialogs.get(i);
+            final TLGen_Dialog d = dialogs.get(i);
             // the archive is a button in the column (it would otherwise take the pull meant for the stories)
-            if (!(d instanceof TLRPC.TL_dialogFolder) && !DialogObject.isChatDialog(d.id)) {
+            if (!(d instanceof TLGen_Dialog_dialogFolder) && !DialogObject.isChatDialog(d.id)) {
                 result.add(d);
             }
         }

@@ -38,7 +38,7 @@ import org.telegram.messenger.musicpro.KxCloudSync;
 import org.telegram.messenger.musicpro.KxGoals;
 import org.telegram.messenger.musicpro.MusicProText;
 import org.telegram.messenger.musicpro.MusicStats;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
@@ -266,7 +266,7 @@ public class MusicStatsActivity extends UniversalFragment {
     }
 
     private String accountName() {
-        final TLRPC.User user = UserConfig.getInstance(currentAccount).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(currentAccount).getCurrentUser();
         return user == null ? "" : UserObject.getUserName(user);
     }
 

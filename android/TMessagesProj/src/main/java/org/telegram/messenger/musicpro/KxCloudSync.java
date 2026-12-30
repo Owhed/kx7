@@ -16,6 +16,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -126,18 +127,18 @@ public final class KxCloudSync {
 
     /** Finds the account's sync messages in Saved Messages, newest first. */
     private static void findSyncMessages(int account, long owner, Utilities.Callback<ArrayList<TLRPC.Message>> onFound) {
-        final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+        final TLMethod_messages_search req = new TLMethod_messages_search();
         req.peer = MessagesController.getInstance(account).getInputPeer(owner);
         req.q = TAG;
-        req.filter = new TLRPC.TL_inputMessagesFilterDocument();
+        req.filter = new TLGen_MessagesFilter_inputMessagesFilterDocument();
         req.limit = 20;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+            if (error != null || !(response instanceof TLGen_messages_Messages)) {
                 onFound.run(null);
                 return;
             }
             final ArrayList<TLRPC.Message> found = new ArrayList<>();
-            for (TLRPC.Message m : ((TLRPC.messages_Messages) response).messages) {
+            for (TLRPC.Message m : ((TLGen_messages_Messages) response).messages) {
                 if (m != null && m.message != null && m.message.startsWith(TAG)
                         && m.media != null && m.media.document != null) {
                     found.add(m);

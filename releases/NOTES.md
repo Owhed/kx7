@@ -1,13 +1,14 @@
-# kx7 1.5.1
+# kx7 1.5.2
 
-**Android and iPhone: music search**
-- **The full track on tap**: when a track from @owhedsavebot is only a 30-second preview, tap it and kx7 asks the bot for the full version and plays it. This can take up to a minute and a half; tap again to cancel. If the bot has no full version, the preview plays.
-- **Covers** next to the bot's tracks.
-- **Seeking**: a slider under the playing track.
-- **Downloads go to Saved Messages** as well as to the device, named "Artist - Title".
+**Android: Telegram 13.5.0**
+- kx7 for Android is now built on Telegram 13.5.0, released on December 30, 2026 (it was 13.4.6). All kx7 features stay.
+- **Messages without bubbles** now use Telegram's own layout with a column for avatars. kx7's avatar shapes and frames work in it.
+- **Telegram's new connection engine** is now used in kx7 too: Telegram removed the old one.
+- The "New profile design" switch is gone from kx7's settings: Telegram made that design the only one.
+- Some of Telegram's new features are turned on by its servers, so they may appear later or not for every account.
 
-**iOS 6 (iPhone 3GS, iPod touch 4G)**
-- Only the version number changed: this client has no music search.
+**iPhone and iOS 6**
+- Only the version number changed. Telegram has not published newer iPhone code than the one kx7 already uses.
 
 **Android:** `kx7.apk` (installs over earlier versions). **iPhone:** `kx7.ipa` (install with [Sideloadly](https://sideloadly.io) or [AltStore](https://altstore.io)). **iOS 6:** `kx7-ios6.ipa`.
 
@@ -16,14 +17,15 @@
 <details>
 <summary>На русском</summary>
 
-**Android и iPhone: поиск музыки**
-- **Полный трек по нажатию**: если у трека из @owhedsavebot есть только отрывок на 30 секунд, нажмите на него, и kx7 попросит у бота полную версию и включит её. Это может занять до полутора минут, повторное нажатие отменяет загрузку. Если полной версии у бота нет, играет отрывок.
-- **Обложки** у треков из бота.
-- **Перемотка**: ползунок под играющим треком.
-- **Скачанное сохраняется в «Избранное»** и на устройство, с именем «Исполнитель - Название».
+**Android: Telegram 13.5.0**
+- kx7 для Android теперь собран на Telegram 13.5.0 от 30 декабря 2026 (был 13.4.6). Все функции kx7 на месте.
+- **Сообщения без пузырей** теперь используют разметку самого Telegram с колонкой для аватарок. Форма и рамки аватарок kx7 в ней работают.
+- **Новый сетевой движок Telegram** теперь работает и в kx7: старый Telegram удалил.
+- Переключателя «Новый дизайн профиля» в настройках kx7 больше нет: в Telegram этот дизайн стал единственным.
+- Часть новых функций Telegram включают его серверы, поэтому они могут появиться позже или не у всех.
 
-**iOS 6 (iPhone 3GS, iPod touch 4G)**
-- Изменился только номер версии: поиска музыки в этом клиенте нет.
+**iPhone и iOS 6**
+- Изменился только номер версии. Более нового кода для iPhone, чем уже есть в kx7, Telegram не публиковал.
 
 Android: `kx7.apk` (ставится поверх прошлых версий). iPhone: `kx7.ipa`. iOS 6: `kx7-ios6.ipa`.
 

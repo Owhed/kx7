@@ -7,7 +7,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 /**
  * Finds the kx7 users among the people on screen: their decorations are hidden in the bio, which comes only with the
@@ -55,7 +55,7 @@ final class KxProfileLoader {
             return;
         }
         KxProfileQueue.Item next;
-        TLRPC.User user;
+        TLGen_User user;
         do {
             next = queue.poll();
             if (next == null) {
@@ -75,9 +75,9 @@ final class KxProfileLoader {
         }, delay);
     }
 
-    private static void load(int account, TLRPC.User user) {
+    private static void load(int account, TLGen_User user) {
         final long userId = user.id;
-        final TLRPC.TL_users_getFullUser req = new TLRPC.TL_users_getFullUser();
+        final TLMethod_users_getFullUser req = new TLMethod_users_getFullUser();
         req.id = MessagesController.getInstance(account).getInputUser(user);
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
             if (error != null) {
@@ -88,10 +88,10 @@ final class KxProfileLoader {
                 }
                 return;
             }
-            if (!(response instanceof TLRPC.TL_users_userFull) || ((TLRPC.TL_users_userFull) response).full_user == null) {
+            if (!(response instanceof TLGen_users_UserFull) || ((TLGen_users_UserFull) response).full_user == null) {
                 return;
             }
-            final String about = ((TLRPC.TL_users_userFull) response).full_user.about;
+            final String about = ((TLGen_users_UserFull) response).full_user.about;
             final boolean kx = KxPublicStyle.hasMarker(about);
             abouts.put(userId, kx ? about : "");
             if (kx) {

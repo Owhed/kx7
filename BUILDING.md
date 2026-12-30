@@ -4,7 +4,7 @@
 
 | Folder | Contents |
 |---|---|
-| `android/` | The Android app (Telegram for Android 13.4.6 with kx7's changes) |
+| `android/` | The Android app (Telegram for Android 13.5.0 with kx7's changes) |
 | `ios/` | The iPhone app (Telegram-iOS with kx7's changes) |
 | `releases/` | The files of the current release: `kx7.apk`, `VERSION`, `NOTES.md` |
 | `.github/workflows/` | `build_ipa.yml` builds the iPhone app; `release.yml` publishes the release |

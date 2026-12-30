@@ -14,6 +14,7 @@ import org.telegram.messenger.WebFile;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -65,12 +66,12 @@ public final class KxMusicBot {
         final boolean ownBot = isOwnBot();
         final MessagesController controller = MessagesController.getInstance(account);
         controller.getUserNameResolver().resolve(InternetMusic.musicBot(), botId -> AndroidUtilities.runOnUIThread(() -> {
-            final TLRPC.User bot = botId == null || botId <= 0 ? null : controller.getUser(botId);
+            final TLGen_User bot = botId == null || botId <= 0 ? null : controller.getUser(botId);
             if (bot == null) {
                 finish.run(null);
                 return;
             }
-            final TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
+            final TLMethod_messages_getInlineBotResults req = new TLMethod_messages_getInlineBotResults();
             req.bot = controller.getInputUser(bot);
             req.peer = MessagesController.getInputPeer(UserConfig.getInstance(account).getCurrentUser());
             req.query = query;
@@ -83,7 +84,7 @@ public final class KxMusicBot {
                 }
                 controller.putUsers(res.users, false);
                 final ArrayList<InternetMusic.Track> tracks = new ArrayList<>();
-                for (TLRPC.BotInlineResult r : res.results) {
+                for (TLGen_BotInlineResult r : res.results) {
                     final InternetMusic.Track track = toTrack(r, account, ownBot);
                     if (track != null) {
                         tracks.add(track);
@@ -136,7 +137,7 @@ public final class KxMusicBot {
         });
     }
 
-    private static InternetMusic.Track toTrack(TLRPC.BotInlineResult r, int account, boolean ownBot) {
+    private static InternetMusic.Track toTrack(TLGen_BotInlineResult r, int account, boolean ownBot) {
         final ArrayList<TLRPC.DocumentAttribute> attributes;
         final InternetMusic.Track track = new InternetMusic.Track();
         track.source = InternetMusic.SOURCE_BOT;
@@ -151,7 +152,7 @@ public final class KxMusicBot {
             track.id = r.content.url;
             track.account = account;
             // through Telegram's servers when they allow it: the link itself may not open from the user's network
-            track.webFile = r.content instanceof TLRPC.TL_webDocument ? WebFile.createWithWebDocument(r.content) : null;
+            track.webFile = r.content instanceof TLGen_WebDocument_webDocument ? WebFile.createWithWebDocument(r.content) : null;
             if (track.webFile == null) {
                 track.audioUrl = r.content.url;
             }
