@@ -28,7 +28,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.musicpro.KxDiscord;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
@@ -63,7 +63,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
     private final Runnable onHome;
     private final RecyclerView listView;
     private final Adapter adapter = new Adapter();
-    private final ArrayList<TLRPC.Dialog> chats = new ArrayList<>();
+    private final ArrayList<TLGen_Dialog> chats = new ArrayList<>();
 
     public KxServerRail(Context context, BaseFragment fragment, TopInset topInset, Runnable onHome) {
         super(context);
@@ -164,8 +164,8 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         long h = archiveShown ? 7 : 3;
         h = h * 31 + chats.size();
         for (int i = 0; i < chats.size(); i++) {
-            final TLRPC.Dialog d = chats.get(i);
-            final TLRPC.Chat chat = controller.getChat(-d.id);
+            final TLGen_Dialog d = chats.get(i);
+            final TLGen_Chat chat = controller.getChat(-d.id);
             h = h * 1000003 + d.id;
             h = h * 1000003 + d.unread_count;
             h = h * 1000003 + d.unread_mentions_count;
@@ -186,11 +186,11 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
     private void reload(boolean force) {
         chats.clear();
         final MessagesController controller = MessagesController.getInstance(account);
-        final ArrayList<TLRPC.Dialog> all = controller.getDialogs(0);
+        final ArrayList<TLGen_Dialog> all = controller.getDialogs(0);
         final boolean hideMuted = KxDiscord.railHideMuted();
         for (int i = 0; i < all.size(); i++) {
-            final TLRPC.Dialog d = all.get(i);
-            if (!(d instanceof TLRPC.TL_dialogFolder) && DialogObject.isChatDialog(d.id)) {
+            final TLGen_Dialog d = all.get(i);
+            if (!(d instanceof TLGen_Dialog_dialogFolder) && DialogObject.isChatDialog(d.id)) {
                 if (hideMuted && controller.isDialogMuted(d.id, 0) && d.unread_mentions_count == 0) {
                     continue;
                 }
@@ -199,9 +199,9 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         }
         if (KxDiscord.railUnreadFirst()) {
             // stable: the order of the chat list stays within the unread and the read ones
-            final ArrayList<TLRPC.Dialog> unread = new ArrayList<>();
-            final ArrayList<TLRPC.Dialog> read = new ArrayList<>();
-            for (TLRPC.Dialog d : chats) {
+            final ArrayList<TLGen_Dialog> unread = new ArrayList<>();
+            final ArrayList<TLGen_Dialog> read = new ArrayList<>();
+            for (TLGen_Dialog d : chats) {
                 (d.unread_count > 0 || d.unread_mentions_count > 0 || d.unread_mark ? unread : read).add(d);
             }
             chats.clear();
@@ -216,7 +216,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         }
     }
 
-    private void open(TLRPC.Dialog dialog) {
+    private void open(TLGen_Dialog dialog) {
         final Bundle args = new Bundle();
         args.putLong("chat_id", -dialog.id);
         if (MessagesController.getInstance(account).checkCanOpenChat(args, fragment)) {
@@ -339,7 +339,7 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
         private final GradientDrawable badgeBg = new GradientDrawable();
         private final Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private TLRPC.Dialog dialog;
+        private TLGen_Dialog dialog;
 
         ChatCell(Context context) {
             super(context);
@@ -368,9 +368,9 @@ public class KxServerRail extends FrameLayout implements NotificationCenter.Noti
             });
         }
 
-        void set(TLRPC.Dialog d) {
+        void set(TLGen_Dialog d) {
             dialog = d;
-            final TLRPC.Chat chat = MessagesController.getInstance(account).getChat(-d.id);
+            final TLGen_Chat chat = MessagesController.getInstance(account).getChat(-d.id);
             if (chat != null) {
                 avatarDrawable.setInfo(account, chat);
                 imageView.setForUserOrChat(chat, avatarDrawable);

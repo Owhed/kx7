@@ -23,7 +23,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.musicpro.KxPublicStyle;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -255,12 +255,12 @@ public class KxUserPanel extends FrameLayout implements NotificationCenter.Notif
     }
 
     public void update() {
-        final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        final TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
         if (user != null) {
             avatarDrawable.setInfo(account, user);
             avatarView.setForUserOrChat(user, avatarDrawable);
             nameView.setText(KxPublicStyle.styleName(account, user.id, UserObject.getUserName(user)));
-            final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(user.id);
+            final TLGen_UserFull full = MessagesController.getInstance(account).getUserFull(user.id);
             final String bio = full != null ? KxPublicStyle.strip(full.about).trim() : "";
             final String track = playingTrack();
             final String custom = org.telegram.messenger.musicpro.KxDiscord.customStatus();

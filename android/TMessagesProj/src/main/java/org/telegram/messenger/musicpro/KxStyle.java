@@ -16,6 +16,7 @@ import android.text.TextUtils;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.R;
+import org.telegram.tlgen.*;
 
 /**
  * Local "Nitro"-style looks: what the chat list title shows (kx7 logo, Telegram's logo or your own text) and the
@@ -254,7 +255,7 @@ public final class KxStyle {
                 : MusicProText.t("Good night", "Доброй ночи");
         String name = null;
         try {
-            final org.telegram.tgnet.TLRPC.User user = org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentUser();
+            final TLGen_User user = org.telegram.messenger.UserConfig.getInstance(org.telegram.messenger.UserConfig.selectedAccount).getCurrentUser();
             name = user == null ? null : user.first_name;
         } catch (Throwable ignore) {
         }

@@ -9,7 +9,7 @@ import android.graphics.SweepGradient;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.HashMap;
 
@@ -334,7 +334,7 @@ public final class KxDecor {
                     return new int[]{KxPublicStyle.ownFrame(), KxPublicStyle.ownBanner(), KxPublicStyle.ownEffect(), KxPublicStyle.ownNameplate()};
                 }
             }
-            final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
+            final TLGen_UserFull full = MessagesController.getInstance(account).getUserFull(userId);
             final String about = full != null ? full.about : KxProfileLoader.about(userId);
             if (about == null) {
                 if (full == null) {

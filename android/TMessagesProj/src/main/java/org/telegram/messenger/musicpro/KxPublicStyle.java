@@ -20,7 +20,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_account;
+import org.telegram.tlgen.*;
 
 /**
  * Looks that other kx7 users see, like Nitro's display name styles. There is no kx7 server, so the style travels in
@@ -201,7 +201,7 @@ public final class KxPublicStyle {
             if (userId == UserConfig.getInstance(account).getClientUserId()) {
                 return isSharing() ? ownGradient() : 0;
             }
-            final TLRPC.UserFull full = MessagesController.getInstance(account).getUserFull(userId);
+            final TLGen_UserFull full = MessagesController.getInstance(account).getUserFull(userId);
             return full != null ? decodeGradient(full.about) : 0;
         } catch (Exception e) {
             return 0;
@@ -335,7 +335,7 @@ public final class KxPublicStyle {
                 if (!UserConfig.getInstance(a).isClientActivated()) {
                     continue;
                 }
-                final TLRPC.UserFull full = MessagesController.getInstance(a).getUserFull(userId);
+                final TLGen_UserFull full = MessagesController.getInstance(a).getUserFull(userId);
                 if (full == null || full.about == null) {
                     continue;
                 }
@@ -369,7 +369,7 @@ public final class KxPublicStyle {
         KxStyle.version++;
         if (UserConfig.getInstance(account).isPremium()) {
             for (int i = 0; i < 2; i++) {
-                final TL_account.updateColor req = new TL_account.updateColor();
+                final TLMethod_account_updateColor req = new TLMethod_account_updateColor();
                 req.for_profile = i == 1;
                 if (colorId >= 0) {
                     final TLRPC.TL_peerColor color = new TLRPC.TL_peerColor();
@@ -420,14 +420,14 @@ public final class KxPublicStyle {
     }
 
     private static void writeBio(int account, Utilities.Callback<String> onDone) {
-        final TLRPC.TL_users_getFullUser get = new TLRPC.TL_users_getFullUser();
-        get.id = new TLRPC.TL_inputUserSelf();
+        final TLMethod_users_getFullUser get = new TLMethod_users_getFullUser();
+        get.id = new TLGen_InputUser_inputUserSelf();
         ConnectionsManager.getInstance(account).sendRequest(get, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            if (!(response instanceof TLRPC.TL_users_userFull) || ((TLRPC.TL_users_userFull) response).full_user == null) {
+            if (!(response instanceof TLGen_users_UserFull) || ((TLGen_users_UserFull) response).full_user == null) {
                 finish(onDone, MusicProText.t("Could not load your profile", "Не удалось загрузить профиль"));
                 return;
             }
-            final TLRPC.UserFull full = ((TLRPC.TL_users_userFull) response).full_user;
+            final TLGen_UserFull full = ((TLGen_users_UserFull) response).full_user;
             final String current = full.about == null ? "" : full.about;
             final String wanted = withMarker(current);
             if (wanted.equals(current)) {
@@ -441,16 +441,15 @@ public final class KxPublicStyle {
                         "Описание профиля слишком длинное: сократите его на " + (wanted.length() - limit) + " симв."));
                 return;
             }
-            final TL_account.updateProfile req = new TL_account.updateProfile();
+            final TLMethod_account_updateProfile req = new TLMethod_account_updateProfile();
             req.about = wanted;
-            req.flags |= 4;
             ConnectionsManager.getInstance(account).sendRequest(req, (r2, e2) -> AndroidUtilities.runOnUIThread(() -> {
                 if (e2 != null) {
                     finish(onDone, MusicProText.t("Telegram did not accept the change: ", "Telegram не принял изменение: ") + e2.text);
                     return;
                 }
                 final long selfId = UserConfig.getInstance(account).getClientUserId();
-                final TLRPC.UserFull cached = MessagesController.getInstance(account).getUserFull(selfId);
+                final TLGen_UserFull cached = MessagesController.getInstance(account).getUserFull(selfId);
                 if (cached != null) {
                     cached.about = wanted;
                     NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.userInfoDidLoad, selfId, cached);

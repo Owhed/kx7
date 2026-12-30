@@ -16,7 +16,7 @@ import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.support.LongSparseIntArray;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -105,25 +105,25 @@ public final class KxPresenceLog implements NotificationCenter.NotificationCente
         final MessagesController controller = MessagesController.getInstance(account);
         final int serverNow = ConnectionsManager.getInstance(account).getCurrentTime();
         final long now = System.currentTimeMillis();
-        final ArrayList<TLRPC.Dialog> dialogs = controller.getDialogs(0);
+        final ArrayList<TLGen_Dialog> dialogs = controller.getDialogs(0);
         final int count = Math.min(dialogs.size(), 300);
         for (int i = 0; i < count; i++) {
-            final TLRPC.Dialog d = dialogs.get(i);
+            final TLGen_Dialog d = dialogs.get(i);
             if (!DialogObject.isUserDialog(d.id) || d.id == owner()) {
                 continue;
             }
-            final TLRPC.User user = controller.getUser(d.id);
+            final TLGen_User user = controller.getUser(d.id);
             if (user == null || user.bot || user.self) {
                 continue;
             }
-            final boolean online = user.status instanceof TLRPC.TL_userStatusOnline && user.status.expires > serverNow;
+            final boolean online = user.status instanceof TLGen_UserStatus_userStatusOnline && user.status.expires > serverNow;
             final Long since = onlineSince.get(user.id);
             if (online && (since == null || since == 0)) {
                 onlineSince.put(user.id, now);
             } else if (!online && since != null && since > 0) {
                 onlineSince.put(user.id, 0L);
                 long end = now;
-                if (user.status instanceof TLRPC.TL_userStatusOffline && user.status.expires > 0) {
+                if (user.status instanceof TLGen_UserStatus_userStatusOffline && user.status.expires > 0) {
                     // for an offline status, expires is the time they were last online
                     end = Math.min(now, user.status.expires * 1000L);
                 }

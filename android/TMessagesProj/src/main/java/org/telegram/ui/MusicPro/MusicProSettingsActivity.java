@@ -8,7 +8,6 @@ import android.view.View;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.musicpro.KxKeepAlive;
 import org.telegram.messenger.musicpro.ProMode;
 import org.telegram.messenger.musicpro.SleepTimer;
@@ -35,7 +34,6 @@ public class MusicProSettingsActivity extends UniversalFragment {
     private static final int ID_MUSIC_STATS = 8;
     private static final int ID_INTERNET_MUSIC = 9;
     private static final int ID_SLEEP_TIMER = 10;
-    private static final int ID_PROFILE_DESIGN = 11;
     private static final int ID_CUSTOMIZE = 12;
     private static final int ID_KEEP_ALIVE = 13;
     private static final int ID_BATTERY = 14;
@@ -166,7 +164,6 @@ public class MusicProSettingsActivity extends UniversalFragment {
                 "Открывает то, что приложение решает само на телефоне: все иконки, 4-й слот для аккаунта и скрытое меню (одно нажатие на номер версии). Функции Premium, которые проверяют серверы Telegram, это не включает.")));
 
         items.add(UItem.asHeader(t("Interface", "Интерфейс")));
-        items.add(UItem.asCheck(ID_PROFILE_DESIGN, t("New profile design", "Новый дизайн профиля")).setChecked(SharedConfig.profileNewDesign));
         items.add(UItem.asCheck(ID_CONFIRM_CALLS, t("Ask before calling", "Спрашивать перед звонком")).setChecked(org.telegram.messenger.musicpro.KxDiscord.confirmCalls()));
         items.add(UItem.asCheck(ID_HIDE_PHONE, t("Hide my number in Settings", "Скрывать мой номер в настройках")).setChecked(org.telegram.messenger.musicpro.KxDiscord.hidePhone()));
         items.add(UItem.asCheck(ID_HIDE_TYPING, t("Don't show that I'm typing", "Не показывать, что я печатаю")).setChecked(org.telegram.messenger.musicpro.KxDiscord.hideTyping()));
@@ -248,9 +245,6 @@ public class MusicProSettingsActivity extends UniversalFragment {
                 break;
             case ID_LOCAL_RESULTS:
                 ProMode.setMusicLocalResults(!ProMode.musicLocalResults());
-                break;
-            case ID_PROFILE_DESIGN:
-                SharedConfig.toggleProfileNewDesign();
                 break;
             case ID_KEEP_ALIVE:
                 KxKeepAlive.setEnabled(!KxKeepAlive.isEnabled());

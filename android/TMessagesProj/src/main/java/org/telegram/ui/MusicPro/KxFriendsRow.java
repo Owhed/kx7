@@ -22,7 +22,7 @@ import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.ConnectionsManager;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
@@ -44,7 +44,7 @@ public class KxFriendsRow extends FrameLayout implements NotificationCenter.Noti
     private final BaseFragment fragment;
     private final int account;
     private final RecyclerView listView;
-    private final ArrayList<TLRPC.User> people = new ArrayList<>();
+    private final ArrayList<TLGen_User> people = new ArrayList<>();
     private final ArrayList<Boolean> online = new ArrayList<>();
     private final RecyclerView.Adapter<RecyclerView.ViewHolder> adapter;
 
@@ -117,35 +117,35 @@ public class KxFriendsRow extends FrameLayout implements NotificationCenter.Noti
         final MessagesController controller = MessagesController.getInstance(account);
         final long self = UserConfig.getInstance(account).getClientUserId();
         final int now = ConnectionsManager.getInstance(account).getCurrentTime();
-        final ArrayList<TLRPC.User> onlineNow = new ArrayList<>();
-        final ArrayList<TLRPC.User> others = new ArrayList<>();
-        final ArrayList<TLRPC.Dialog> dialogs = controller.getDialogs(0);
+        final ArrayList<TLGen_User> onlineNow = new ArrayList<>();
+        final ArrayList<TLGen_User> others = new ArrayList<>();
+        final ArrayList<TLGen_Dialog> dialogs = controller.getDialogs(0);
         for (int i = 0; i < dialogs.size() && onlineNow.size() + others.size() < MAX_PEOPLE; i++) {
-            final TLRPC.Dialog d = dialogs.get(i);
-            if (d instanceof TLRPC.TL_dialogFolder || !DialogObject.isUserDialog(d.id) || d.id == self) {
+            final TLGen_Dialog d = dialogs.get(i);
+            if (d instanceof TLGen_Dialog_dialogFolder || !DialogObject.isUserDialog(d.id) || d.id == self) {
                 continue;
             }
-            final TLRPC.User user = controller.getUser(d.id);
+            final TLGen_User user = controller.getUser(d.id);
             if (user == null || user.bot || user.self || user.deleted || UserObject.isReplyUser(user) || MessagesController.isSupportUser(user) || user.id == 777000) {
                 continue;
             }
-            final boolean isOnline = user.status instanceof TLRPC.TL_userStatusOnline && user.status.expires > now;
+            final boolean isOnline = user.status instanceof TLGen_UserStatus_userStatusOnline && user.status.expires > now;
             (isOnline ? onlineNow : others).add(user);
         }
         people.clear();
         online.clear();
-        for (TLRPC.User u : onlineNow) {
+        for (TLGen_User u : onlineNow) {
             people.add(u);
             online.add(true);
         }
-        for (TLRPC.User u : others) {
+        for (TLGen_User u : others) {
             people.add(u);
             online.add(false);
         }
         adapter.notifyDataSetChanged();
     }
 
-    private void open(TLRPC.User user) {
+    private void open(TLGen_User user) {
         final Bundle args = new Bundle();
         args.putLong("user_id", user.id);
         if (MessagesController.getInstance(account).checkCanOpenChat(args, fragment)) {
@@ -161,7 +161,7 @@ public class KxFriendsRow extends FrameLayout implements NotificationCenter.Noti
         private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Paint dotRing = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private TLRPC.User user;
+        private TLGen_User user;
         private boolean isOnline;
 
         Card(Context context) {
@@ -177,7 +177,7 @@ public class KxFriendsRow extends FrameLayout implements NotificationCenter.Noti
             });
         }
 
-        void set(TLRPC.User u, boolean online) {
+        void set(TLGen_User u, boolean online) {
             user = u;
             isOnline = online;
             avatarDrawable.setInfo(account, u);

@@ -4,7 +4,7 @@
 
 | Папка | Что внутри |
 |---|---|
-| `android/` | Приложение для Android (Telegram for Android 13.4.6 с изменениями kx7) |
+| `android/` | Приложение для Android (Telegram for Android 13.5.0 с изменениями kx7) |
 | `ios/` | Приложение для iPhone (Telegram-iOS с изменениями kx7) |
 | `releases/` | Файлы текущего релиза: `kx7.apk`, `VERSION`, `NOTES.md` |
 | `.github/workflows/` | `build_ipa.yml` собирает iPhone; `release.yml` публикует релиз |

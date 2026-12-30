@@ -11,7 +11,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
 import org.telegram.messenger.musicpro.KxPresenceLog;
 import org.telegram.messenger.musicpro.MusicProText;
-import org.telegram.tgnet.TLRPC;
+import org.telegram.tlgen.*;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
@@ -70,7 +70,7 @@ public class KxPresenceActivity extends UniversalFragment {
 
     @Override
     protected CharSequence getTitle() {
-        final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(peerId);
+        final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(peerId);
         final String name = user != null ? UserObject.getFirstName(user) : "";
         return t("When they were here", "Когда заходил(а)") + (name.isEmpty() ? "" : " · " + name);
     }
