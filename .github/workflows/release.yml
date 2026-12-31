@@ -1,17 +1,19 @@
-# Publishes kx7 for everyone to download: a GitHub Release with kx7.apk (Android) and kx7.ipa (iPhone).
+# Publishes kx7 for everyone to download: a GitHub Release with kx7.apk (Android), kx7.ipa (iPhone) and kx7-ios6.ipa.
 #
-# Runs by itself when "Build kx7.ipa" finishes successfully, and by hand from the Actions tab.
-# The .ipa comes from that build; kx7-ios6.ipa (iOS 6 client) from the newest "Build kx7-ios6.ipa" run; the .apk is built on the computer and kept in releases/kx7.apk.
-# The release's name and tag come from releases/VERSION (for example 1.0 -> tag v1.0); publishing the same
-# version again replaces its files.
+# Runs by itself when "Build kx7.apk" or "Build kx7.ipa" finishes successfully on main, and by hand from the Actions tab.
+# All files come from the cloud builds. The release's name and tag come from releases/VERSION (1.0 -> tag v1.0).
+#
+# A new version goes out only when both the APK and the .ipa of that version are built, so everyone gets it at once.
+# For a version already published: kx7.ipa is replaced by the new build; kx7.apk stays as it is, unless a run is
+# picked by hand (apk_run_id).
 
 name: Publish kx7 release
 
 on:
   workflow_run:
-    workflows: [ "Build kx7.ipa" ]
+    workflows: [ "Build kx7.ipa", "Build kx7.apk" ]
     types: [ completed ]
-  # a new APK in releases/ is published with the last iPhone build
+  # new release notes
   push:
     branches: [ main ]
     paths:
@@ -22,6 +24,10 @@ on:
         description: 'Take kx7.ipa from this "Build kx7.ipa" run of this repository (empty: the newest successful build of main)'
         required: false
         default: ''
+      apk_run_id:
+        description: 'Take kx7.apk from this "Build kx7.apk" run (empty: the newest successful build of main for a new version; a published version keeps its APK)'
+        required: false
+        default: ''
       ios6_run_id:
         description: 'Take kx7-ios6.ipa from this "Build kx7-ios6.ipa" run (empty: the newest successful build of main)'
         required: false
@@ -30,6 +36,10 @@ on:
 permissions:
   contents: write
   actions: read
+
+# two builds that finish together must not create the same release twice
+concurrency:
+  group: publish-release
 
 jobs:
   publish:
@@ -43,8 +53,6 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      # a run picked by hand (for example the PR's build, already checked, of the same code) or the finished build
-      BUILD_RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
       # the release files are always taken from the newest main
       TARGET_SHA: main
 
@@ -55,48 +63,82 @@ jobs:
           ref: ${{ env.TARGET_SHA }}
           sparse-checkout: releases
 
-      - name: Find the iPhone build
+      - name: Find the builds
         id: build
+        env:
+          EVENT: ${{ github.event_name }}
+          FINISHED: ${{ github.event.workflow_run.name }}
+          IPA_RUN_ID: ${{ inputs.build_run_id }}
+          APK_RUN_ID: ${{ inputs.apk_run_id }}
         run: |
-          if [ ! -f releases/kx7.apk ] || [ ! -f releases/VERSION ]; then
-            echo "No releases/kx7.apk or releases/VERSION in this commit: nothing to publish."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           VERSION=$(tr -d ' \r\n' < releases/VERSION)
           if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+)*$'; then
             echo "::error::releases/VERSION must be a version number like 1.0"
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            # a new APK goes out at once; the iPhone build adds kx7.ipa to the same release when it finishes
-            echo "apk_only=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ -n "$BUILD_RUN_ID" ]; then
-            RUN_ID="$BUILD_RUN_ID"
+          skip() { echo "::notice::$1"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0; }
+
+          PUBLISHED=false
+          if gh release view "v$VERSION" >/dev/null 2>&1; then PUBLISHED=true; fi
+
+          newest() { gh run list --workflow "$1" --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty'; }
+          # the app's version in the commit a run was built from
+          version_of() {
+            SHA=$(gh api "repos/$GH_REPO/actions/runs/$1" --jq .head_sha)
+            if [ "$2" = apk ]; then
+              gh api "repos/$GH_REPO/contents/android/gradle.properties?ref=$SHA" --jq .content | base64 -d | sed -n 's/^APP_VERSION_NAME=//p' | tr -d ' \r'
+            else
+              gh api "repos/$GH_REPO/contents/ios/versions.json?ref=$SHA" --jq .content | base64 -d | jq -r .app
+            fi
+          }
+
+          if [ "$PUBLISHED" = true ]; then
+            if [ "$EVENT" = push ]; then
+              # only the notes
+              IPA_RUN_ID=""; APK_RUN_ID=""
+            elif [ "$EVENT" = workflow_run ] && [ "$FINISHED" = "Build kx7.apk" ]; then
+              skip "v$VERSION is already published and keeps its kx7.apk. To replace it, run this workflow by hand with apk_run_id."
+            elif [ -z "$IPA_RUN_ID" ] && [ -z "$APK_RUN_ID" ]; then
+              IPA_RUN_ID=$(newest build_ipa.yml)
+            fi
           else
-            RUN_ID=$(gh run list --workflow build_ipa.yml --branch main --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+            [ -n "$IPA_RUN_ID" ] || IPA_RUN_ID=$(newest build_ipa.yml)
+            [ -n "$APK_RUN_ID" ] || APK_RUN_ID=$(newest build_apk.yml)
+            [ -n "$IPA_RUN_ID" ] || skip "kx7.ipa is not built yet: v$VERSION is published when it is."
+            [ -n "$APK_RUN_ID" ] || skip "kx7.apk is not built yet: v$VERSION is published when it is."
           fi
-          if [ -z "$RUN_ID" ]; then
-            echo "No successful \"Build kx7.ipa\" run yet: the release is published when the iPhone build succeeds."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "run=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+          # never an older build under the new version's name
+          for KIND in apk ipa; do
+            if [ "$KIND" = apk ]; then RUN_ID="$APK_RUN_ID"; else RUN_ID="$IPA_RUN_ID"; fi
+            [ -n "$RUN_ID" ] || continue
+            BUILT=$(version_of "$RUN_ID" "$KIND")
+            if [ "$BUILT" != "$VERSION" ]; then
+              if [ "$EVENT" = workflow_dispatch ]; then
+                echo "::error::kx7.$KIND of run $RUN_ID is version $BUILT, releases/VERSION is $VERSION."
+                exit 1
+              fi
+              skip "The newest kx7.$KIND is version $BUILT: v$VERSION is published when its own build is ready."
+            fi
+          done
+          echo "ipa_run=$IPA_RUN_ID" >> "$GITHUB_OUTPUT"
+          echo "apk_run=$APK_RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Download kx7.apk
+        if: steps.build.outputs.skip != 'true' && steps.build.outputs.apk_run != ''
+        env:
+          RUN_ID: ${{ steps.build.outputs.apk_run }}
+        run: gh run download "$RUN_ID" --name kx7.apk --dir out
 
       - name: Download kx7.ipa
-        if: steps.build.outputs.skip != 'true' && steps.build.outputs.apk_only != 'true'
+        if: steps.build.outputs.skip != 'true' && steps.build.outputs.ipa_run != ''
         env:
-          RUN_ID: ${{ steps.build.outputs.run }}
-        run: |
-          mkdir -p out
-          gh run download "$RUN_ID" --name kx7.ipa --dir out
-          ls -la out
+          RUN_ID: ${{ steps.build.outputs.ipa_run }}
+        run: gh run download "$RUN_ID" --name kx7.ipa --dir out
 
       - name: Download kx7-ios6.ipa
-        if: steps.build.outputs.skip != 'true'
+        if: steps.build.outputs.skip != 'true' && github.event_name != 'push'
         env:
           IOS6_RUN_ID: ${{ inputs.ios6_run_id }}
         run: |
@@ -120,20 +162,15 @@ jobs:
         run: |
           TAG="v$VERSION"
           NOTES_FILE=releases/NOTES.md
-          mkdir -p out
-          cp releases/kx7.apk out/kx7.apk
-          FILES="out/kx7.apk"
-          if [ -f out/kx7.ipa ]; then
-            FILES="$FILES out/kx7.ipa"
-          fi
-          if [ -f out/kx7-ios6.ipa ]; then
-            FILES="$FILES out/kx7-ios6.ipa"
-          fi
+          FILES=()
+          for F in kx7.apk kx7.ipa kx7-ios6.ipa; do
+            if [ -f "out/$F" ]; then FILES+=("out/$F"); fi
+          done
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" $FILES --clobber
+            if [ ${#FILES[@]} -gt 0 ]; then gh release upload "$TAG" "${FILES[@]}" --clobber; fi
             gh release edit "$TAG" --notes-file "$NOTES_FILE"
           else
-            gh release create "$TAG" $FILES \
+            gh release create "$TAG" "${FILES[@]}" \
               --target "$TARGET_SHA" \
               --title "kx7 $VERSION" \
               --notes-file "$NOTES_FILE" \

@@ -6,14 +6,14 @@
 |---|---|
 | `android/` | Приложение для Android (Telegram for Android 13.5.0 с изменениями kx7) |
 | `ios/` | Приложение для iPhone (Telegram-iOS с изменениями kx7) |
-| `releases/` | Файлы текущего релиза: `kx7.apk`, `VERSION`, `NOTES.md` |
-| `.github/workflows/` | `build_ipa.yml` собирает iPhone; `release.yml` публикует релиз |
+| `releases/` | `VERSION` и `NOTES.md` текущего релиза |
+| `.github/workflows/` | `build_apk.yml` собирает Android; `build_ipa.yml` собирает iPhone; `release.yml` публикует релиз |
 
 ## iPhone (в облаке)
 
 `build_ipa.yml` запускается при каждой загрузке в `main`, которая меняет код iPhone, и вручную: **Actions → Build
 kx7.ipa → Run workflow**. Готовый `kx7.ipa` — в разделе **Artifacts** на странице запуска. После удачной сборки
-`release.yml` публикует релиз `v<VERSION>` с `kx7.ipa` и `releases/kx7.apk`.
+`release.yml` публикует релиз `v<VERSION>` (см. раздел Android).
 
 Сборке нужны два секрета репозитория (**Settings → Secrets and variables → Actions → New repository secret**):
 `TG_API_ID` и `TG_API_HASH` (или `API_ID` и `API_HASH`) — ваши API ID и hash с [my.telegram.org](https://my.telegram.org).
@@ -22,14 +22,16 @@ kx7.ipa → Run workflow**. Готовый `kx7.ipa` — в разделе **Art
 
 Файл `.ipa` подписан тестовой подписью (как публичные сборки Telegram), поэтому его ставят через Sideloadly или AltStore.
 
-## Android (на компьютере)
+## Android (в облаке)
 
-Android в облаке не собирается. Впишите свои API ID и hash в
-`android/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java` (`APP_ID`, `APP_HASH`), затем:
+`build_apk.yml` запускается при каждой загрузке в `main`, которая меняет `android/`, и вручную: **Actions → Build
+kx7.apk → Run workflow**. Готовый `kx7.apk` — в разделе **Artifacts** на странице запуска. `release.yml` публикует новую
+версию, когда собраны и `kx7.apk`, и `kx7.ipa` этой версии.
 
-```
-cd android
-./gradlew :TMessagesProj_App:assembleAfatRelease
-```
+Кроме `TG_API_ID` и `TG_API_HASH` сборке нужен ключ подписи в четырёх секретах: `ANDROID_KEYSTORE_BASE64` (файл `.jks`
+в base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` и `ANDROID_KEY_PASSWORD`. Сборка проверяет, что APK подписан
+сертификатом kx7: подписанный другим ключом не встанет поверх kx7, который уже стоит на телефоне. Для своего форка
+создайте свой ключ и поменяйте `CERT_SHA256` в `build_apk.yml`.
 
-Чтобы опубликовать новый APK, положите его в `releases/kx7.apk` и загрузите: `release.yml` заменит файл в релизе.
+Собрать на компьютере тоже можно: впишите свои API ID и hash в `BuildVars.java` (`APP_ID`, `APP_HASH`) и выполните
+`./gradlew :TMessagesProj_App:assembleAfatRelease` в папке `android/`.
