@@ -12,7 +12,7 @@ name: Build kx7.apk
 
 on:
   push:
-    branches: [ main, claude/project-thread-l3k86o ] # TEMP: test run before the merge
+    branches: [ main ]
     paths:
       - 'android/**'
       - '.github/workflows/build_apk.yml'
